@@ -1,6 +1,8 @@
 # Changelog
 
-## [Unreleased](https://github.com/Refactor-Circus/Keystone/compare/v0.1.1...main)
+## [Unreleased](https://github.com/Refactor-Circus/Keystone/compare/v2.0.0...main)
+
+## [v2.0.0](https://github.com/Refactor-Circus/Keystone/compare/v0.1.1...v2.0.0) - 2026-11-28
 
 ### Breaking
 
