@@ -7,14 +7,14 @@ function packageFile(string $path): string
     return (string) file_get_contents(dirname(__DIR__, 2).'/'.$path);
 }
 
-function unreleasedChangelog(): string
+function releaseChangelog(): string
 {
     $changelog = packageFile('CHANGELOG.md');
-    $start = strpos($changelog, '## [Unreleased]');
+    $start = strpos($changelog, '## [v2.0.0]');
 
     expect($start)->not->toBeFalse();
 
-    $section = substr($changelog, (int) $start + strlen('## [Unreleased]'));
+    $section = substr($changelog, (int) $start + strlen('## [v2.0.0]'));
     $next = strpos($section, "\n## [");
 
     return $next === false ? $section : substr($section, 0, $next);
@@ -43,8 +43,8 @@ it('shows only the remaining helpers and config keys in the readme examples', fu
         ->toContain("'cortex' =>");
 });
 
-it('records the breaking changes of v2.0.0 under unreleased', function (): void {
-    $unreleased = unreleasedChangelog();
+it('records the breaking changes of v2.0.0 in the v2.0.0 release notes', function (): void {
+    $unreleased = releaseChangelog();
 
     expect($unreleased)
         ->toContain('### Breaking')
@@ -57,7 +57,7 @@ it('records the breaking changes of v2.0.0 under unreleased', function (): void 
 
 it('keeps only Foundry on the 0.1 line', function (): void {
     $staying = array_filter(
-        explode("\n", unreleasedChangelog()),
+        explode("\n", releaseChangelog()),
         fn (string $line): bool => str_contains($line, '^0.1'),
     );
 
@@ -95,8 +95,8 @@ it('documents the authorization contract in the readme', function (): void {
         ->toContain('FakeRoles');
 });
 
-it('records the authorization contract as added under unreleased', function (): void {
-    $unreleased = unreleasedChangelog();
+it('records the authorization contract as added in the v2.0.0 release notes', function (): void {
+    $unreleased = releaseChangelog();
     $start = strpos($unreleased, '### Added');
 
     expect($start)->not->toBeFalse();
