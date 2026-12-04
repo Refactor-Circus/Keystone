@@ -1,6 +1,12 @@
 # Changelog
 
-## [Unreleased](https://github.com/Refactor-Circus/Keystone/compare/v2.0.0...main)
+## [Unreleased](https://github.com/Refactor-Circus/Keystone/compare/v2.1.0...main)
+
+## [v2.1.0](https://github.com/Refactor-Circus/Keystone/compare/v2.0.0...v2.1.0) - Unreleased
+
+Released as v2.1.0 with the rest of the suite, to match Atrium 2.1. Keystone itself has no code changes.
+
+- `dev-main` is now aliased to `2.1.x-dev`, so the suite's `^2.1` constraints resolve `main`.
 
 ## [v2.0.0](https://github.com/Refactor-Circus/Keystone/compare/v0.1.1...v2.0.0) - 2026-11-28
 
