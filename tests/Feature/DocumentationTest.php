@@ -124,3 +124,20 @@ it('aliases the main branch to 2.1.x-dev', function (): void {
 
     expect($composer['extra']['branch-alias']['dev-main'])->toBe('2.1.x-dev');
 });
+
+it('documents the shared config pattern and its helpers for v2.1.0', function (): void {
+    $readme = packageFile('README.md');
+    $changelog = packageFile('CHANGELOG.md');
+    $section = substr($changelog, (int) strpos($changelog, '## [v2.1.0]'), (int) strpos($changelog, '## [v2.0.0]') - (int) strpos($changelog, '## [v2.1.0]'));
+
+    expect($readme)
+        ->toContain('ConfigShape::assertFollowsSuitePattern(')
+        ->toContain('Package::authorizes()')
+        ->toContain('Package::flag(')
+        ->toContain("'auth:api'")
+        ->and($section)
+        ->toContain('### Breaking')
+        ->toContain('authorization.enabled')
+        ->toContain('Testing\ConfigShape')
+        ->toContain('Package::authorizes()');
+});

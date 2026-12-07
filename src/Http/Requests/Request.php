@@ -21,8 +21,9 @@ use Symfony\Component\HttpFoundation\Response;
  * both speak to one implementation rather than two that drift.
  *
  * The request finds its package by namespace. With the package's
- * `authorization` config key on, every request acts as the authenticated
- * user and each call is checked against the policies in its `policies` key.
+ * `authorization.enabled` config key on (the default), every request acts
+ * as the authenticated user and each call is checked against the policies
+ * in its `policies` key.
  */
 abstract class Request extends FormRequest
 {

@@ -29,9 +29,14 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * switch - from the package's config file (`registerNotFoundResponses()` needs
  * none), which every package in the suite shapes the same way:
  *
- *     authorization, policies, routes{enabled,prefix,middleware},
+ *     routes{enabled,prefix,middleware},
  *     mcp{web{enabled,route,middleware},local{enabled,handle}},
+ *     authorization{enabled}, abilities, policies, audit{enabled},
  *     cortex{enabled,server,tools}
+ *
+ * Every switch is read as a boolean with a hard default for a config that
+ * leaves it out: routes on, web MCP on, local MCP off, authorization on.
+ * `Testing\ConfigShape` checks a package's config file follows that shape.
  */
 abstract class PackageServiceProvider extends ServiceProvider
 {
@@ -68,7 +73,18 @@ abstract class PackageServiceProvider extends ServiceProvider
     }
 
     /**
-     * Serve the package's MCP server over HTTP and locally, as its `mcp`
+     * Whether the package checks its policies and abilities (its
+     * `authorization.enabled` config key, on by default). Domain code asks
+     * the same through `Package::authorizes()`.
+     */
+    protected function authorizes(): bool
+    {
+        return $this->package()->authorizes();
+    }
+
+    /**
+     * Serve the package's MCP server over HTTP (`mcp.web.enabled`, on when
+     * absent) and locally (`mcp.local.enabled`, off when absent), as its `mcp`
      * config key allows. Skipped when laravel/mcp is not installed.
      */
     protected function registerMcpServer(): void
@@ -81,16 +97,19 @@ abstract class PackageServiceProvider extends ServiceProvider
 
         $config = $this->config();
 
-        if ($config->get($package->configKey('mcp.web.enabled')) === true) {
+        if ($package->flag('mcp.web.enabled', true)) {
             /** @var array<int, string> $middleware */
-            $middleware = $config->get($package->configKey('mcp.web.middleware'), []);
+            $middleware = (array) $config->get($package->configKey('mcp.web.middleware'), ['api', 'auth:api']);
+            $route = $config->get($package->configKey('mcp.web.route'));
 
-            Mcp::web((string) $config->get($package->configKey('mcp.web.route')), $package->server)
+            Mcp::web(is_string($route) ? $route : 'mcp/'.$package->key, $package->server)
                 ->middleware($middleware);
         }
 
-        if ($config->get($package->configKey('mcp.local.enabled')) === true) {
-            Mcp::local((string) $config->get($package->configKey('mcp.local.handle')), $package->server);
+        if ($package->flag('mcp.local.enabled', false)) {
+            $handle = $config->get($package->configKey('mcp.local.handle'));
+
+            Mcp::local(is_string($handle) ? $handle : $package->key, $package->server);
         }
     }
 

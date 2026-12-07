@@ -4,7 +4,25 @@
 
 ## [v2.1.0](https://github.com/Refactor-Circus/Keystone/compare/v2.0.0...v2.1.0) - Unreleased
 
-Released as v2.1.0 with the rest of the suite, to match Atrium 2.1. Keystone itself has no code changes.
+Released as v2.1.0 with the rest of the suite, to match Atrium 2.1. Every package's config now shares one pattern, on by default.
+
+### Breaking
+
+- Routes and web MCP are on when a package's config leaves `routes.enabled` or `mcp.web.enabled` out; they were off unless the key was exactly `true`. Local MCP stays off when `mcp.local.enabled` is absent. A missing `routes.middleware` or `mcp.web.middleware` now falls back to `api`, `auth:api` (routes fell back to `api` alone, web MCP to none).
+- Authorization is on when a package's config says nothing: `Package::$authorization`, the fallback set with `Package::authorization()`, now defaults to `true`. A package that relied on it being off passes `->authorization(false)` or sets `authorization.enabled` to false.
+- The authorization switch moves to `authorization.enabled`. A plain `'authorization' => bool` from a config published under v2.0 is still read.
+- Switches are read as booleans, so env strings such as `"false"` and `"0"` turn them off; before, only `true` turned routes and MCP on.
+- `Auth\Authorizer`'s constructor no longer takes the config repository; build it with `Authorizer::for($package)`.
+
+### Added
+
+- `Package::authorizes()` and `PackageServiceProvider::authorizes()`: whether the package checks its policies and abilities, from `authorization.enabled` (or a legacy bool), on by default. `Authorizer::enabled()` asks it.
+- `Package::flag($path, $default)`: a boolean switch under the package's config, cast from env strings, with a hard default. Keystone reads `routes.enabled`, `mcp.web.enabled`, `mcp.local.enabled`, `audit.enabled` and `cortex.enabled` through it.
+- `Testing\ConfigShape::assertFollowsSuitePattern($key, $pathOrArray)` and `violations()`: a package's config has the shared sections (`routes`, `mcp.web`, `mcp.local`, `authorization`, `abilities`, `policies`, `audit`, `cortex`) in that order, with routes, web MCP, authorization, audit and Cortex on by default, local MCP on only while `APP_ENV` is `local`, the MCP route `mcp/{key}` and handle `{key}`, and `auth:api` on routes and web MCP.
+
+### Upgrade
+
+Republish each package's config, or edit the published one: move `'authorization' => bool` to `'authorization' => ['enabled' => bool]`, and set `routes.enabled` or `mcp.web.enabled` to false where the API or web MCP should stay off.
 
 - `dev-main` is now aliased to `2.1.x-dev`, so the suite's `^2.1` constraints resolve `main`.
 

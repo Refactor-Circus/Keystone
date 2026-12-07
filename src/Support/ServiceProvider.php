@@ -34,22 +34,24 @@ abstract class ServiceProvider extends BaseServiceProvider
 
     /**
      * Load a routes file, or a closure declaring routes, inside the package's
-     * JSON API route group, when its `routes.enabled` config key is true.
+     * JSON API route group, unless its `routes.enabled` config key is off (it
+     * is on when absent). The group falls back to the package key as prefix
+     * and `api`, `auth:api` as middleware when the config leaves them out.
      */
     protected function loadApiRoutesFrom(string|Closure $routes): void
     {
         $package = $this->package();
         $config = $this->app->make(Repository::class);
 
-        if ($config->get($package->configKey('routes.enabled')) !== true || $this->routesAreCached()) {
+        if (! $package->flag('routes.enabled', true) || $this->routesAreCached()) {
             return;
         }
 
-        /** @var string $prefix */
-        $prefix = $config->get($package->configKey('routes.prefix'), $package->key);
+        $prefix = $config->get($package->configKey('routes.prefix'));
+        $prefix = is_string($prefix) ? $prefix : $package->key;
 
         /** @var array<int, string> $middleware */
-        $middleware = $config->get($package->configKey('routes.middleware'), ['api']);
+        $middleware = (array) $config->get($package->configKey('routes.middleware'), ['api', 'auth:api']);
 
         Route::prefix($prefix)->middleware($middleware)->name($package->key.'.')->group($routes);
     }

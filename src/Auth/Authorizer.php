@@ -6,7 +6,6 @@ namespace RefactorCircus\Keystone\Auth;
 
 use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Contracts\Auth\Authenticatable;
-use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Database\Eloquent\Model;
 use RefactorCircus\Keystone\Authorization\Contracts\Permissions;
 use RefactorCircus\Keystone\Packages\Package;
@@ -14,27 +13,27 @@ use RefactorCircus\Keystone\Packages\Package;
 /**
  * How a package's JSON API and MCP tools decide whether the caller may act.
  *
- * With the package's `authorization` config key on, every call acts as the
- * authenticated user and goes through the Gate, so the policies in its
- * `policies` key apply. With it off, the route middleware is the only check,
- * as suits an operator API or a trusted server-to-server integration.
+ * With the package's `authorization.enabled` config key on (the default; see
+ * `Package::authorizes()`), every call acts as the authenticated user and goes
+ * through the Gate, so the policies in its `policies` key apply. With it off,
+ * the route middleware is the only check, as suits an operator API or a
+ * trusted server-to-server integration.
  */
 final class Authorizer
 {
     public function __construct(
-        private readonly Config $config,
         private readonly Gate $gate,
         private readonly Package $package,
     ) {}
 
     public static function for(Package $package): self
     {
-        return new self(app(Config::class), app(Gate::class), $package);
+        return new self(app(Gate::class), $package);
     }
 
     public function enabled(): bool
     {
-        return $this->config->get($this->package->configKey('authorization'), $this->package->authorization) === true;
+        return $this->package->authorizes();
     }
 
     /**
