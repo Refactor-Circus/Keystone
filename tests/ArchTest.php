@@ -6,6 +6,8 @@ use RefactorCircus\Keystone\Authorization\Abilities;
 use RefactorCircus\Keystone\Authorization\GatePermissions;
 use RefactorCircus\Keystone\Authorization\NullRoles;
 use RefactorCircus\Keystone\Authorization\ScopeChain;
+use RefactorCircus\Keystone\Concerns\TracksEvent;
+use RefactorCircus\Keystone\Contracts\Trackable;
 
 arch()->preset()->php();
 
@@ -41,6 +43,13 @@ it('names no dashboard and reads no ui config in the package source', function (
 
     expect($offenders)->toBeEmpty();
 });
+
+// Spotlight records Trackable events; Keystone only defines the seam, so
+// nothing in it listens to or dispatches one. The test fixtures implement it.
+arch('the package source never uses Trackable beyond the TracksEvent trait')
+    ->expect('RefactorCircus\Keystone')
+    ->not->toUse(Trackable::class)
+    ->ignoring([TracksEvent::class, 'RefactorCircus\Keystone\Tests']);
 
 arch('the authorization contracts are interfaces')
     ->expect('RefactorCircus\Keystone\Authorization\Contracts')

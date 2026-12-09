@@ -113,6 +113,9 @@ Given the file's path, it evaluates the file under a local and a non-local `APP_
 | `Data\Data`, `Data\Missing` | An Action's input as a typed, immutable object that validates itself (see below) |
 | `Contracts\ActionStartingEvent`, `ActionFinishedEvent`, `ModelLifecycleEvent` | The event contracts every package's events implement. Listen to one to hear every package. |
 | `Contracts\ReadActionEvent` | Marks the events of an action that only reads (checking, searching); audit logs skip them whatever their names |
+| `Contracts\Trackable` | Marks an event for product analytics: `trackAs()`, `trackProperties()`, `trackUser()` (see Tracking seams) |
+| `Concerns\TracksEvent` | Implements `Trackable` from the event: its name from the class, no properties, its `actor` or `user` or the signed-in user |
+| `Enums\TrackedEventName` | The Segment e-commerce v2 event names (`OrderCompleted` is "Order Completed") for `trackAs()` to return |
 | `Models\Concerns\DispatchesModelEvents` | Maps each Eloquent hook to `Domains\{Domain}\Events\{Entity}{Hook}Event` |
 | `Support\ServiceProvider` | Domain provider base: `loadApiRoutesFrom()`, `keepMorphAliases()` |
 | `Support\PackageServiceProvider` | Main provider base, as above |
@@ -235,6 +238,51 @@ Keystone defines how packages talk to an audit log without depending on one. [re
 - `Package::authorizeHistory()` lets a package that does not authorize through policies decide who reads its history.
 - `Package::audits()`: whether a package audits - only while Keen is installed, and unless its `{key}.audit.enabled` config key is false. A package registers its `AuditHooks` and anything else audit-related only when it does.
 - `Audit\History` plus `loadHistoryRoutes()` and `Mcp\Tools\ListHistoryTool`: every package serves its own history over HTTP and MCP while it audits. Otherwise the route answers 404, and the tool is not offered on the package's MCP server or to Cortex.
+
+## Tracking seams
+
+Keystone defines how packages mark events for product analytics without depending on an analytics package. [refactor-circus/spotlight](https://github.com/Refactor-Circus/Spotlight) records them; until it is installed nothing listens, so a trackable event costs nothing beyond the event itself. Keystone itself neither listens to nor dispatches them.
+
+- `Contracts\Trackable`: an event opts in by implementing it. `trackAs()` is its name, `trackProperties()` the properties recorded with it, and `trackUser()` the user it is recorded for (or null). It extends nothing, so any event class can add it.
+- `Concerns\TracksEvent`: implements all three from the event. `trackAs()` headlines the class name without one trailing `ActionEvent` or `Event` (`ProductViewedEvent` is "Product Viewed", `OrderShipped` is "Order Shipped"), `trackProperties()` is empty, and `trackUser()` is the event's public `actor` property, then its public `user` property, when either holds an `Authenticatable`, else the signed-in user, else null.
+- `Enums\TrackedEventName`: Segment's e-commerce v2 event names, so a shop's events read the same in every analytics tool. `trackAs()` may return one, or any other string.
+
+Opt in by adding the contract and the trait, and override what the trait would derive differently. A checkout's finished event, recorded as Segment's "Order Completed":
+
+```php
+use Illuminate\Contracts\Auth\Authenticatable;
+use RefactorCircus\Keystone\Concerns\TracksEvent;
+use RefactorCircus\Keystone\Contracts\ActionFinishedEvent;
+use RefactorCircus\Keystone\Contracts\Trackable;
+use RefactorCircus\Keystone\Enums\TrackedEventName;
+
+final readonly class CheckoutCompletedActionEvent implements ActionFinishedEvent, Trackable
+{
+    use TracksEvent;
+
+    public function __construct(
+        public string $orderId,
+        public float $total,
+        public string $currency,
+        public ?Authenticatable $actor = null,
+    ) {}
+
+    public function trackAs(): string
+    {
+        return TrackedEventName::OrderCompleted->value;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function trackProperties(): array
+    {
+        return ['order_id' => $this->orderId, 'total' => $this->total, 'currency' => $this->currency];
+    }
+}
+```
+
+Without the `trackAs()` override it would be recorded as "Checkout Completed".
 
 ## Authorization
 

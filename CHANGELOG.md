@@ -2,6 +2,11 @@
 
 ## [Unreleased](https://github.com/Refactor-Circus/Keystone/compare/v2.1.0...main)
 
+### Added
+
+- Tracking seams, so any package can mark events for product analytics without depending on an analytics package; refactor-circus/spotlight records them, and Keystone neither listens to nor dispatches them. `Contracts\Trackable` (`trackAs()`, `trackProperties()`, `trackUser()`) extends nothing, so any event class can implement it. `Concerns\TracksEvent` implements it: the class name headlined without one trailing `ActionEvent` or `Event`, no properties, and the event's public `actor` or `user` Authenticatable, else the signed-in user. `Enums\TrackedEventName` holds the 28 Segment e-commerce v2 event names (`TrackedEventName::OrderCompleted->value` is "Order Completed").
+- `dev-main` is now aliased to `2.2.x-dev`, so `^2.2` constraints resolve `main`.
+
 ## [v2.1.0](https://github.com/Refactor-Circus/Keystone/compare/v2.0.0...v2.1.0) - 2026-12-09
 
 Released as v2.1.0 with the rest of the suite, to match Atrium 2.1. Every package's config now shares one pattern, on by default.
