@@ -118,11 +118,11 @@ it('records the authorization contract as added in the v2.0.0 release notes', fu
         ->toContain('FakeRoles');
 });
 
-it('aliases the main branch to 2.1.x-dev', function (): void {
+it('aliases the main branch to 3.0.x-dev', function (): void {
     /** @var array{extra: array{branch-alias: array{dev-main: string}}} $composer */
     $composer = json_decode(packageFile('composer.json'), true, flags: JSON_THROW_ON_ERROR);
 
-    expect($composer['extra']['branch-alias']['dev-main'])->toBe('2.1.x-dev');
+    expect($composer['extra']['branch-alias']['dev-main'])->toBe('3.0.x-dev');
 });
 
 it('documents the shared config pattern and its helpers for v2.1.0', function (): void {
