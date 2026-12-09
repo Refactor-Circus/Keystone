@@ -132,3 +132,31 @@ Generic MCP hooks. Criteria 3, 8, 9, 10, 11, 12, 13, 14, 20 (and D-007, D-008). 
 ### Retry check
 
 - The retry found every task of the group already committed (831414a) and ticked; the code was not changed. A review of `McpHooks`, `Server::createContext()`, `Tool::description()` and `McpTools::call()` against criteria 3, 8–14, 20, D-007 and D-008 found nothing missing. A fresh run of `composer lint:check` and `composer analyse` passes. Pest is left to the gate, as instructed.
+
+## Group 4
+
+Documentation, upgrade guide and release gate. Criteria 21, 22, 23, 24 (D-010) and 26.
+
+### Files
+
+- `README.md`: the intro says Keystone holds generic helpers and names no suite package. The provider example calls only `registerPolicies()` and `registerMcpServer()`. The config example and its defaults paragraphs list only `routes`, `mcp`, `authorization`, `abilities`, `policies`, and say extra sections are left alone. The `ConfigShape` paragraph names the five sections. In "What it provides", the `CortexIntegration` row is gone, the MCP row points to `McpHooks`, a `Package`/`PackageRegistry` row and an `McpHooks` row are added, and the `Surface` row no longer lists `cortex`. "Audit seams" is replaced by "Extension hooks": `PackageRegistry::each()`, `Package::routePrefix()`/`routeMiddleware()`/`tools()`, `loadApiRoutesFrom($routes, $package)`, `McpHooks` (`tools(`, `instructions(`, `description(`), `Surface::entered()` and `McpTools::call()` with an instance. It has one provider example that adds `GET {prefix}/reports` and a report tool to every package, a test call, and the warnings (skipped duplicate names, per-request cost, description recursion, `enter()`/`leave()` pairing with `using()` preferred, capturing the key in `each()`).
+- `CHANGELOG.md` `[Unreleased]`: states v3.0.0. Has the Keen v3 / Cortex v3 / `^2.1` note and a link to UPGRADE.md. `### Breaking` lists every removed class and method, the `KeystoneServiceProvider` bindings, `ConfigShape::SECTIONS`, `laravel/ai`, the phpstan ignore, the `3.0.x-dev` alias, the `persist()` surface change, and the strict `routes.middleware` fallback from Group 3. `### Added` lists `McpHooks`, `Surface::entered()`, the three `Package` methods, the widened `loadApiRoutesFrom()`, `PackageRegistry::each()` and `McpTools::call()`.
+- New `UPGRADE.md`: "Upgrading to 3.0 from 2.x" with the spec's table copied as written, followed by the steps. These cover dropping the calls and the history tool, moving `authorizeHistory()` to Keen (register it before the history route goes live; Keen's default must be deny), switching imports, requiring `refactor-circus/keen ^3.0`, keeping the `audit`/`cortex` config sections, and the surface change.
+- `AGENTS.md` (`CLAUDE.md` is a symlink to it, so both change together): "Role in the suite" says Keystone holds generic helpers only, names no suite package, and that packages require the siblings they integrate with. It no longer mentions audit seams, the `class_exists()` rule or history routes.
+- `docs/agent/standards-feedback.md`: two rows. `architecture/service-providers` still lists `loadHistoryRoutes()` (and `registerAtriumPlugin()`) as helpers. `architecture/dependencies` still asks for `class_exists()` guards in one integration class and cites `CortexIntegration::active()`. Both are left to the separate Standards PR.
+- `tests/Feature/DocumentationTest.php`: rewritten (see Tests).
+
+### Tests
+
+- `tests/Feature/DocumentationTest.php`, with fixed strings (D-010) and a `markdownSection()` helper that cuts a section at the next heading of the same or a higher level:
+  - Criterion 21: README has none of `## Audit seams`, `registerCortex()`, `loadHistoryRoutes()`, `CortexIntegration`, `ListHistoryTool`, `AuditTrail`, `authorizeHistory()`. The provider example's `boot()` calls exactly `registerPolicies`, `registerMcpServer`. The config example's top-level keys are exactly the five sections, and "Describing a package" never says audit or cortex. The ConfigShape paragraph names the five and neither of those. "Extension hooks" contains each of the 11 required strings, the route-and-tool example, and each warning.
+  - Criterion 22: `[Unreleased]` says v3.0.0. `### Breaking` names each removal of criteria 1–4 and 6 and the `persist()`/`Surface::entered()` change. `### Added` names each addition of criteria 8, 15, 17–20. The Keen v3 / Cortex v3 / `^2.1` note is there.
+  - Criterion 23: every left-column entry of the spec table is a table row of "Upgrading to 3.0 from 2.x", and every listed step is there, Keen's default deny included.
+  - Criterion 24: "Role in the suite" in both `CLAUDE.md` and `AGENTS.md`.
+  - The older cases (v2.0.0 and v2.1.0 notes, authorization section, branch alias) are kept, and now use the same section helper. The `registerCortex()`/`loadHistoryRoutes()`/`'cortex' =>` expectations are dropped.
+- Only `tests/Feature/DocumentationTest.php` was run (99 passed); `pint --test` passes on it. The full suite is left to the gate, as instructed.
+
+### Deviations
+
+- Task 4.4 is not done. `composer test` and the `composer update --prefer-lowest` pest run (criterion 26's lowest `laravel/mcp`, deferred here by Group 2) were not run, because this build was told not to run the test suite. The gate runs `vendor/bin/pest`, but the prefer-lowest run still needs someone to do it. Group 2 read the `laravel/mcp` v1.0.1 source and found that it accepts `Tool` instances at the top level and inside a `ToolSearch` group.
+- `CLAUDE.md` is a symlink to `AGENTS.md`, so the edit was made once, in `AGENTS.md`.
