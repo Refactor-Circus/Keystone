@@ -160,3 +160,11 @@ Documentation, upgrade guide and release gate. Criteria 21, 22, 23, 24 (D-010) a
 
 - Task 4.4 is not done. `composer test` and the `composer update --prefer-lowest` pest run (criterion 26's lowest `laravel/mcp`, deferred here by Group 2) were not run, because this build was told not to run the test suite. The gate runs `vendor/bin/pest`, but the prefer-lowest run still needs someone to do it. Group 2 read the `laravel/mcp` v1.0.1 source and found that it accepts `Tool` instances at the top level and inside a `ToolSearch` group.
 - `CLAUDE.md` is a symlink to `AGENTS.md`, so the edit was made once, in `AGENTS.md`.
+
+### Retry: release gate (task 4.4)
+
+- The retry found tasks 4.1–4.3 and 4.5 already committed (3107b14). A review against criteria 21–24 and D-010 found nothing missing, so no docs or tests were changed.
+- `composer test` passes: PHPStan 0 errors, Pint passes, type coverage 100.0%, and Pest 387 passed (991 assertions), arch tests included.
+- The worktree installs through `composer.local.json` with `composer.local.lock` (gitignored). The lock was backed up outside the repo first, then `COMPOSER=composer.local.json composer update --prefer-lowest` was run. That moved `laravel/mcp` from v1.1.2 to v1.0.1, the lowest version `^1.0.1` allows, and moved most other dependencies to their lowest versions; `laravel/framework` resolved to v13.44.1. At these versions, `vendor/bin/pest` passes: 387 tests, 991 assertions. Its only 2 deprecations come from `phpdocumentor/reflection-docblock` 5.3.0 on PHP 8.5, not from Keystone. Running the suite against v1.0.1 confirms Group 2's reading of the source: `Tool` instances work at the top level and inside a `ToolSearch` group, so `composer.json` keeps `^1.0.1`.
+- The lock was restored from the backup and reinstalled with `composer install`, which brought `laravel/mcp` back to v1.1.2. No tracked file changed.
+- No new deviations.
