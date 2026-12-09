@@ -9,3 +9,9 @@ standards:
     reference: a5b675396232
 blocks:
   - Spotlight package (workspace spec 2026-12-09-1449-spotlight-first-party-product-analytics) builds against this
+runs:
+  - workflow: ring-master-factory
+    run_id: wf_552ba98b-704
+    result: approved
+    round: 1
+    date: '2026-12-09'
