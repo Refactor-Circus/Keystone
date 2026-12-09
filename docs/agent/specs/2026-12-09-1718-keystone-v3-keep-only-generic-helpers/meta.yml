@@ -1,6 +1,6 @@
 id: 2026-12-09-1718-keystone-v3-keep-only-generic-helpers
 title: 'Keystone v3: keep only generic helpers'
-status: building
+status: in-review
 created: '2026-12-09 17:18'
 release: v3.0.0
 ticket: { provider: github, key: "#20", url: https://github.com/Refactor-Circus/Keystone/issues/20 }
@@ -12,3 +12,4 @@ standards:
 review_passes: 1
 runs:
   - { workflow: ring-master-factory, run_id: wf_13e8bb05-339, result: approved, round: 2, date: 2026-12-09 }
+pr: https://github.com/Refactor-Circus/Keystone/pull/21
