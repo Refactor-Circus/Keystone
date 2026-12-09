@@ -2,7 +2,7 @@
 
 ## [Unreleased](https://github.com/Refactor-Circus/Keystone/compare/v2.1.0...main)
 
-## [v2.1.0](https://github.com/Refactor-Circus/Keystone/compare/v2.0.0...v2.1.0) - Unreleased
+## [v2.1.0](https://github.com/Refactor-Circus/Keystone/compare/v2.0.0...v2.1.0) - 2026-12-09
 
 Released as v2.1.0 with the rest of the suite, to match Atrium 2.1. Every package's config now shares one pattern, on by default.
 
