@@ -9,7 +9,6 @@ use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Attributes\Version;
 use Laravel\Mcp\Server\Tool;
 use RefactorCircus\Keystone\Mcp\Server;
-use RefactorCircus\Keystone\Tests\Fixtures\Acme\Mcp\Tools\ListAcmeHistoryTool;
 use RefactorCircus\Keystone\Tests\Fixtures\Acme\Mcp\Tools\ProbeTool;
 
 #[Name('Acme')]
@@ -22,7 +21,6 @@ final class AcmeServer extends Server
      */
     public const array TOOLS = [
         ProbeTool::class,
-        ListAcmeHistoryTool::class,
     ];
 
     /**

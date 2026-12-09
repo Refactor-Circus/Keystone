@@ -2,18 +2,13 @@
 
 declare(strict_types=1);
 
-use Illuminate\Support\Carbon;
 use PHPUnit\Framework\AssertionFailedError;
-use RefactorCircus\Keystone\Audit\Contracts\AuditTrail;
-use RefactorCircus\Keystone\Audit\Data\AuditEntry;
 use RefactorCircus\Keystone\Testing\Arch;
 use RefactorCircus\Keystone\Testing\McpTools;
 use RefactorCircus\Keystone\Testing\Parity;
 use RefactorCircus\Keystone\Tests\Fixtures\Acme\Domains\Widget\Models\WidgetModel;
 use RefactorCircus\Keystone\Tests\Fixtures\Acme\Mcp\AcmeServer;
-use RefactorCircus\Keystone\Tests\Fixtures\Acme\Mcp\Tools\ListAcmeHistoryTool;
 use RefactorCircus\Keystone\Tests\Fixtures\Acme\Mcp\Tools\ProbeTool;
-use RefactorCircus\Keystone\Tests\Fixtures\FakeAuditTrail;
 
 /**
  * A scratch directory of PHP files, by name => contents.
@@ -31,14 +26,6 @@ function scratch(array $files): string
 
     return $dir;
 }
-
-it('calls a tool and checks its answer against its output schema', function (): void {
-    app()->instance(AuditTrail::class, new FakeAuditTrail([
-        new AuditEntry(id: 1, source: 'acme', action: 'widget.created', surface: 'http', createdAt: Carbon::now()->toImmutable(), subjectType: WidgetModel::class, subjectId: '1'),
-    ]));
-
-    McpTools::call(AcmeServer::class, ListAcmeHistoryTool::class)->assertOk()->assertSee('widget.created');
-});
 
 it('fails a tool that answers with structured content but declares no output schema', function (): void {
     expect(fn () => McpTools::call(AcmeServer::class, ProbeTool::class))->toThrow(AssertionFailedError::class, 'declares no outputSchema()');
@@ -88,7 +75,7 @@ it('lists the actions that write outside a transaction', function (): void {
 it('lists the models without a configured policy', function (): void {
     expect(Arch::modelsWithoutPolicies([WidgetModel::class], []))->toBe(['WidgetModel'])
         ->and(Arch::modelsWithoutPolicies([WidgetModel::class], [WidgetModel::class => 'Missing\\Policy']))->toBe(['WidgetModel'])
-        ->and(Arch::modelsWithoutPolicies([WidgetModel::class], [WidgetModel::class => FakeAuditTrail::class]))->toBe([]);
+        ->and(Arch::modelsWithoutPolicies([WidgetModel::class], [WidgetModel::class => ProbeTool::class]))->toBe([]);
 });
 
 it('lists the files that name a table as a literal', function (): void {

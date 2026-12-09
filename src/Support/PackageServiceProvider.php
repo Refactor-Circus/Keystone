@@ -11,10 +11,7 @@ use Illuminate\Foundation\Exceptions\Handler;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Route;
 use Laravel\Mcp\Facades\Mcp;
-use RefactorCircus\Keystone\Cortex\CortexIntegration;
-use RefactorCircus\Keystone\Http\Controllers\HistoryController;
 use RefactorCircus\Keystone\KeystoneServiceProvider;
 use RefactorCircus\Keystone\Packages\Package;
 use RefactorCircus\Keystone\Packages\PackageRegistry;
@@ -25,14 +22,13 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  *
  * The package describes itself once in `definition()` and registers that
  * definition first thing in `register()`, through `registerPackage()`. The
- * helpers below then read everything else - policies, MCP routes, the Cortex
- * switch - from the package's config file (`registerNotFoundResponses()` needs
- * none), which every package in the suite shapes the same way:
+ * helpers below then read everything else - policies, MCP routes - from the
+ * package's config file (`registerNotFoundResponses()` needs none), which
+ * every package in the suite shapes the same way:
  *
  *     routes{enabled,prefix,middleware},
  *     mcp{web{enabled,route,middleware},local{enabled,handle}},
- *     authorization{enabled}, abilities, policies, audit{enabled},
- *     cortex{enabled,server,tools}
+ *     authorization{enabled}, abilities, policies
  *
  * Every switch is read as a boolean with a hard default for a config that
  * leaves it out: routes on, web MCP on, local MCP off, authorization on.
@@ -111,30 +107,6 @@ abstract class PackageServiceProvider extends ServiceProvider
 
             Mcp::local(is_string($handle) ? $handle : $package->key, $package->server);
         }
-    }
-
-    /**
-     * Connect the package's MCP server and tools to Cortex, when Cortex is
-     * installed and the package's `cortex.enabled` config key allows it.
-     */
-    protected function registerCortex(): void
-    {
-        CortexIntegration::for($this->package())->register();
-    }
-
-    /**
-     * Serve `GET {prefix}/history`: the package's audit entries, newest first,
-     * inside its JSON API route group. Answers 404 unless the package audits
-     * (see `Package::audits()`): asked when called, since whether an audit log
-     * is installed is only known once every provider has registered.
-     */
-    protected function loadHistoryRoutes(): void
-    {
-        $key = $this->package()->key;
-
-        $this->loadApiRoutesFrom(function () use ($key): void {
-            Route::get('history', HistoryController::class)->name('history.index')->defaults('package', $key);
-        });
     }
 
     /**

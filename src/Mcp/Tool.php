@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace RefactorCircus\Keystone\Mcp;
 
 use Laravel\Mcp\Server\Tool as McpTool;
-use RefactorCircus\Keystone\Cortex\CortexIntegration;
 use RefactorCircus\Keystone\Packages\Package;
 use RefactorCircus\Keystone\Packages\PackageRegistry;
 
@@ -17,19 +16,6 @@ use RefactorCircus\Keystone\Packages\PackageRegistry;
  */
 abstract class Tool extends McpTool
 {
-    /**
-     * Cortex's published description override, when Cortex is installed and
-     * one is published, in place of the code-declared description.
-     */
-    public function description(): string
-    {
-        $package = app(PackageRegistry::class)->for(static::class);
-
-        $override = $package === null ? null : CortexIntegration::for($package)->description($this->name());
-
-        return $override ?? parent::description();
-    }
-
     /**
      * The package this tool belongs to.
      */

@@ -10,8 +10,8 @@ use RefactorCircus\Keystone\Exceptions\UnknownPackageException;
  * Every package of the suite that is installed, by key.
  *
  * Each package registers itself from its service provider. Base classes then
- * find the package a class belongs to by namespace, and the audit log names
- * the package a change came from.
+ * find the package a class belongs to by namespace, and listeners such as an
+ * audit log can name the package a change came from.
  */
 final class PackageRegistry
 {

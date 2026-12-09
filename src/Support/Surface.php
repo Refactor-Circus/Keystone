@@ -10,14 +10,16 @@ use Illuminate\Http\Request;
 use RefactorCircus\Keystone\Packages\PackageRegistry;
 
 /**
- * Which surface the current call came through: `http`, `mcp`, `cortex`,
- * `cli`, `code`, or one a package or host names for its routes with `route()`
- * (`scim`, `web`, a dashboard's own).
+ * Which surface the current call came through: `http`, `mcp`, `cli`, `code`,
+ * one a package or host names for its routes with `route()` (`scim`, `web`, a
+ * dashboard's own), or one a caller enters around its own calls (an agent
+ * runtime calling tools in process).
  *
- * The MCP request base marks its calls with `using('mcp', ...)`, and Cortex
- * agent tool calls are marked `cortex`. Otherwise the route decides: a
- * package's `{key}.*` routes are its JSON API, unless a package or host named
- * a more specific prefix. Any other call is `cli` in the console, else `code`.
+ * A surface entered with `using()` or `enter()` wins, the innermost first; the
+ * MCP request base enters `mcp` unless a caller already entered one.
+ * Otherwise the route decides: a package's `{key}.*` routes are its JSON API,
+ * unless a package or host named a more specific prefix. Any other call is
+ * `cli` in the console, else `code`.
  */
 final class Surface
 {
@@ -90,10 +92,22 @@ final class Surface
         array_pop($this->stack);
     }
 
+    /**
+     * The innermost surface entered with `enter()` or `using()`, or null when
+     * none is: a surface that only comes from the route name, the console or
+     * the `code` fallback is not entered.
+     */
+    public function entered(): ?string
+    {
+        return $this->stack === [] ? null : $this->stack[array_key_last($this->stack)];
+    }
+
     public function current(): string
     {
-        if ($this->stack !== []) {
-            return $this->stack[array_key_last($this->stack)];
+        $entered = $this->entered();
+
+        if ($entered !== null) {
+            return $entered;
         }
 
         $name = $this->request()?->route()?->getName();

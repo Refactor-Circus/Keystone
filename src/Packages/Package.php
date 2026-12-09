@@ -4,20 +4,17 @@ declare(strict_types=1);
 
 namespace RefactorCircus\Keystone\Packages;
 
-use Closure;
-use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Config\Repository;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Laravel\Mcp\Server;
-use RefactorCircus\Keystone\Audit\Contracts\AuditTrail;
 
 /**
  * One package of the suite, as the shared runtime knows it.
  *
- * The key names the package's config file, route names and audit source
- * (`showroom`); the namespace is how a class is traced back to the package
- * that owns it, so base classes find their package without being told.
+ * The key names the package's config file, its route names and the source
+ * listeners such as an audit log record (`showroom`); the namespace is how a
+ * class is traced back to the package that owns it, so base classes find
+ * their package without being told.
  *
  *     Package::make('showroom', 'RefactorCircus\Showroom')
  *         ->label('Showroom')
@@ -39,14 +36,6 @@ final class Package
      * config key is not set: on unless the package says otherwise.
      */
     public private(set) bool $authorization = true;
-
-    /**
-     * The package's own rule for who may read its history, in place of the
-     * subject's `view` policy and the `viewAuditLog` ability.
-     *
-     * @var (Closure(?Authenticatable, Model|class-string<Model>|null): bool)|null
-     */
-    private ?Closure $historyCheck = null;
 
     private function __construct(
         public private(set) string $key,
@@ -83,49 +72,6 @@ final class Package
         $this->authorization = $authorization;
 
         return $this;
-    }
-
-    /**
-     * Decide who may read the package's history with the package's own rule,
-     * such as the permission that guards the rest of its API, for a package
-     * that does not authorize through policies. The check receives the user
-     * and the subject asked about: a model, its class once the model is gone,
-     * or null for the whole history.
-     *
-     * @param  Closure(?Authenticatable, Model|class-string<Model>|null): bool  $check
-     */
-    public function authorizeHistory(Closure $check): self
-    {
-        $this->historyCheck = $check;
-
-        return $this;
-    }
-
-    public function decidesHistory(): bool
-    {
-        return $this->historyCheck !== null;
-    }
-
-    /**
-     * Whether the package's own history rule lets the user read about the
-     * subject. Without a rule, it does.
-     *
-     * @param  Model|class-string<Model>|null  $subject
-     */
-    public function allowsHistory(?Authenticatable $user, Model|string|null $subject = null): bool
-    {
-        return $this->historyCheck === null || ($this->historyCheck)($user, $subject) === true;
-    }
-
-    /**
-     * Whether the package records to and reads from the suite's audit log:
-     * only while one is installed (refactor-circus/keen), and unless the
-     * package's `audit.enabled` config key turns it off. While it does not,
-     * its history route and tool are not offered at all.
-     */
-    public function audits(): bool
-    {
-        return $this->flag('audit.enabled', true) && app(AuditTrail::class)->available();
     }
 
     /**

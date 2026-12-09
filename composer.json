@@ -22,7 +22,6 @@
     },
     "require-dev": {
         "larastan/larastan": "^3.13",
-        "laravel/ai": "^1.2",
         "laravel/mcp": "^1.0.1",
         "laravel/pao": "^1.1.5",
         "laravel/pint": "^1.32.1, !=1.32.2",
@@ -105,7 +104,7 @@
             ]
         },
         "branch-alias": {
-            "dev-main": "2.1.x-dev"
+            "dev-main": "3.0.x-dev"
         }
     },
     "config": {
@@ -119,8 +118,7 @@
     "minimum-stability": "stable",
     "prefer-stable": true,
     "suggest": {
-        "laravel/mcp": "Required for the MCP request, tool and server base classes (^1.0).",
-        "laravel/ai": "Marks changes Cortex agents make through package tools with the cortex surface (^1.0)."
+        "laravel/mcp": "Required for the MCP request, tool and server base classes (^1.0)."
     },
     "repositories": [
         {
