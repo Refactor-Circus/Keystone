@@ -3,12 +3,18 @@
 declare(strict_types=1);
 
 use PHPUnit\Framework\AssertionFailedError;
+use RefactorCircus\Keystone\Mcp\McpHooks;
+use RefactorCircus\Keystone\Packages\Package;
 use RefactorCircus\Keystone\Testing\Arch;
 use RefactorCircus\Keystone\Testing\McpTools;
 use RefactorCircus\Keystone\Testing\Parity;
 use RefactorCircus\Keystone\Tests\Fixtures\Acme\Domains\Widget\Models\WidgetModel;
 use RefactorCircus\Keystone\Tests\Fixtures\Acme\Mcp\AcmeServer;
 use RefactorCircus\Keystone\Tests\Fixtures\Acme\Mcp\Tools\ProbeTool;
+use RefactorCircus\Keystone\Tests\Fixtures\Hooks\HooksServiceProvider;
+use RefactorCircus\Keystone\Tests\Fixtures\Hooks\Mcp\SearchServer;
+use RefactorCircus\Keystone\Tests\Fixtures\Hooks\Mcp\Tools\InstanceHookTool;
+use RefactorCircus\Keystone\Tests\Fixtures\Hooks\Mcp\Tools\SearchableTool;
 
 /**
  * A scratch directory of PHP files, by name => contents.
@@ -31,6 +37,29 @@ it('fails a tool that answers with structured content but declares no output sch
     expect(fn () => McpTools::call(AcmeServer::class, ProbeTool::class))->toThrow(AssertionFailedError::class, 'declares no outputSchema()');
 
     McpTools::call(AcmeServer::class, ProbeTool::class, checkSchema: false)->assertOk();
+});
+
+it('calls a tool given as an instance on a plain server, still checking its output schema', function (): void {
+    McpTools::call(AcmeServer::class, new ProbeTool, checkSchema: false)
+        ->assertOk()
+        ->assertStructuredContent(['surface' => 'mcp', 'package' => 'acme']);
+
+    expect(fn () => McpTools::call(AcmeServer::class, new ProbeTool))->toThrow(AssertionFailedError::class, 'declares no outputSchema()');
+});
+
+it('calls a tool given as an instance on a tool-search server, still checking its output schema', function (): void {
+    app()->register(HooksServiceProvider::class);
+
+    McpTools::call(SearchServer::class, new SearchableTool)
+        ->assertOk()
+        ->assertStructuredContent(['tool' => 'searchable-tool']);
+
+    $outside = new InstanceHookTool(42);
+    app(McpHooks::class)->tools(fn (Package $package): array => [$outside]);
+
+    expect(fn () => McpTools::call(SearchServer::class, $outside))->toThrow(AssertionFailedError::class, 'answered outside its outputSchema()');
+
+    McpTools::call(SearchServer::class, $outside, checkSchema: false)->assertOk();
 });
 
 it('lists the actions a surface cannot reach, less the deliberate exceptions', function (): void {
