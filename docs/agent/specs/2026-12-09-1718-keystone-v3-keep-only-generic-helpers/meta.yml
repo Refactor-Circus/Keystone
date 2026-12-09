@@ -9,3 +9,4 @@ standards:
   refactor-circus/standards:
     version: dev-main
     reference: a5b675396232
+review_passes: 1
