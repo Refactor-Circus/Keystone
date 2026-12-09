@@ -1,6 +1,6 @@
 id: 2026-12-09-1520-trackable-events-contract
 title: 'Trackable events contract'
-status: approved
+status: building
 created: '2026-12-09 15:20'
 ticket: { provider: github, key: "#18", url: https://github.com/Refactor-Circus/Keystone/issues/18 }
 standards:
