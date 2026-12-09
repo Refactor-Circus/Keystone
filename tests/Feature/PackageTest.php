@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Auth\GenericUser;
 use Illuminate\Support\Facades\Gate;
+use Laravel\Mcp\Server;
 use Laravel\Mcp\Server\Registrar;
 use RefactorCircus\Keystone\Auth\Authorizer;
 use RefactorCircus\Keystone\Exceptions\UnknownPackageException;
@@ -12,6 +13,7 @@ use RefactorCircus\Keystone\Packages\PackageRegistry;
 use RefactorCircus\Keystone\Policies\Policy;
 use RefactorCircus\Keystone\Tests\Fixtures\Acme\Domains\Widget\Models\WidgetModel;
 use RefactorCircus\Keystone\Tests\Fixtures\Acme\Mcp\AcmeServer;
+use RefactorCircus\Keystone\Tests\Fixtures\Acme\Mcp\Tools\ProbeTool;
 
 it('registers a package from its service provider', function (): void {
     $acme = app(PackageRegistry::class)->get('acme');
@@ -126,4 +128,62 @@ it('leaves a missing record on a page to Laravel', function (): void {
     $response = $this->get('/acme/widgets/999')->assertNotFound();
 
     expect($response->headers->get('Content-Type'))->not->toContain('json');
+});
+
+describe('route data', function (): void {
+    it('uses a string routes.prefix, including an empty one, else the key', function (mixed $prefix, string $expected): void {
+        $package = app(PackageRegistry::class)->register(Package::make('routed', 'Routed'));
+        config()->set('routed.routes.prefix', $prefix);
+
+        expect($package->routePrefix())->toBe($expected);
+    })->with([
+        'a path' => ['api/routed', 'api/routed'],
+        'empty, for root routes' => ['', ''],
+        'null' => [null, 'routed'],
+        'a number' => [5, 'routed'],
+        'an array' => [['api'], 'routed'],
+    ]);
+
+    it('falls back to the key when routes.prefix is absent', function (): void {
+        $package = app(PackageRegistry::class)->register(Package::make('routed', 'Routed'));
+
+        expect($package->routePrefix())->toBe('routed');
+    });
+
+    it('uses routes.middleware only when it is a list of strings', function (mixed $middleware, array $expected): void {
+        $package = app(PackageRegistry::class)->register(Package::make('routed', 'Routed'));
+        config()->set('routed.routes.middleware', $middleware);
+
+        expect($package->routeMiddleware())->toBe($expected);
+    })->with([
+        'a list of strings' => [['api', 'throttle:api'], ['api', 'throttle:api']],
+        'an empty list' => [[], []],
+        'a string' => ['api', ['api', 'auth:api']],
+        'an associative array' => [['first' => 'api', 'second' => 'auth:api'], ['api', 'auth:api']],
+        'a mixed list' => [['api', 5], ['api', 'auth:api']],
+        'null' => [null, ['api', 'auth:api']],
+    ]);
+
+    it('defaults routes.middleware to api and auth:api when absent', function (): void {
+        $package = app(PackageRegistry::class)->register(Package::make('routed', 'Routed'));
+
+        expect($package->routeMiddleware())->toBe(['api', 'auth:api']);
+    });
+});
+
+final class ToollessServer extends Server {}
+
+describe('tools', function (): void {
+    it('lists the tools its server declares in TOOLS', function (): void {
+        expect(app(PackageRegistry::class)->get('acme')->tools())->toBe(AcmeServer::TOOLS)
+            ->and(AcmeServer::TOOLS)->toBe([ProbeTool::class]);
+    });
+
+    it('lists no tools without a server', function (): void {
+        expect(Package::make('serverless', 'Serverless')->tools())->toBe([]);
+    });
+
+    it('lists no tools when its server declares no TOOLS', function (): void {
+        expect(Package::make('toolless', 'Toolless')->server(ToollessServer::class)->tools())->toBe([]);
+    });
 });

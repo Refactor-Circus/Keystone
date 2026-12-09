@@ -7,6 +7,7 @@ namespace RefactorCircus\Keystone\Packages;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Support\Str;
 use Laravel\Mcp\Server;
+use Laravel\Mcp\Server\Tool;
 
 /**
  * One package of the suite, as the shared runtime knows it.
@@ -109,6 +110,76 @@ final class Package
     public function configKey(string $path): string
     {
         return $this->key.'.'.$path;
+    }
+
+    /**
+     * The path prefix of the package's JSON API routes: its `routes.prefix`
+     * config key when that is a string - an empty one mounts the routes at
+     * the root - else the package key.
+     */
+    public function routePrefix(): string
+    {
+        $prefix = app(Repository::class)->get($this->configKey('routes.prefix'));
+
+        return is_string($prefix) ? $prefix : $this->key;
+    }
+
+    /**
+     * The middleware of the package's JSON API routes: its
+     * `routes.middleware` config key when that is a list of strings, else
+     * `api` and `auth:api`. A single string, a keyed array or a list holding
+     * anything but strings falls back to the default rather than guessing.
+     *
+     * @return list<string>
+     */
+    public function routeMiddleware(): array
+    {
+        $middleware = app(Repository::class)->get($this->configKey('routes.middleware'));
+
+        if (! is_array($middleware) || ! array_is_list($middleware)) {
+            return ['api', 'auth:api'];
+        }
+
+        $names = [];
+
+        foreach ($middleware as $name) {
+            if (! is_string($name)) {
+                return ['api', 'auth:api'];
+            }
+
+            $names[] = $name;
+        }
+
+        return $names;
+    }
+
+    /**
+     * The tools the package's MCP server declares in its `TOOLS` constant;
+     * none when the package has no server or the server declares no `TOOLS`.
+     *
+     * @return list<class-string<Tool>>
+     */
+    public function tools(): array
+    {
+        if ($this->server === null || ! defined($this->server.'::TOOLS')) {
+            return [];
+        }
+
+        $tools = constant($this->server.'::TOOLS');
+
+        if (! is_array($tools)) {
+            return [];
+        }
+
+        $declared = [];
+
+        foreach ($tools as $tool) {
+            if (is_string($tool) && is_a($tool, Tool::class, true)) {
+                $declared[] = $tool;
+            }
+        }
+
+        return $declared;
     }
 
     private static function toBool(mixed $value, bool $default): bool
