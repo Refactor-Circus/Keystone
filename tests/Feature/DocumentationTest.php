@@ -218,6 +218,7 @@ it('maps every removed 2.x api to its 3.0 replacement in the upgrade guide', fun
     '`Cortex\CortexIntegration`',
     '`ConfigShape` checking `audit`/`cortex`',
     '`laravel/ai` suggestion',
+    '`routes.middleware` as a single string or a keyed array, cast to an array',
 ]);
 
 it('lists the steps a package takes to upgrade', function (string $step): void {
@@ -232,6 +233,8 @@ it('lists the steps a package takes to upgrade', function (string $step): void {
     'require keen' => ['require `refactor-circus/keen ^3.0`'],
     'audit hooks or events' => ['when the package emits audit hooks or `Auditable` events'],
     'keep the config' => ['Keep the `audit` and `cortex` sections of the config'],
+    'middleware list' => ['Make `routes.middleware` a list of strings'],
+    'middleware default' => ['applies the default `api`, `auth:api` instead'],
 ]);
 
 it('describes Keystone as generic helpers only in the agent guides', function (string $file): void {

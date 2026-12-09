@@ -168,3 +168,9 @@ Documentation, upgrade guide and release gate. Criteria 21, 22, 23, 24 (D-010) a
 - The worktree installs through `composer.local.json` with `composer.local.lock` (gitignored). The lock was backed up outside the repo first, then `COMPOSER=composer.local.json composer update --prefer-lowest` was run. That moved `laravel/mcp` from v1.1.2 to v1.0.1, the lowest version `^1.0.1` allows, and moved most other dependencies to their lowest versions; `laravel/framework` resolved to v13.44.1. At these versions, `vendor/bin/pest` passes: 387 tests, 991 assertions. Its only 2 deprecations come from `phpdocumentor/reflection-docblock` 5.3.0 on PHP 8.5, not from Keystone. Running the suite against v1.0.1 confirms Group 2's reading of the source: `Tool` instances work at the top level and inside a `ToolSearch` group, so `composer.json` keeps `^1.0.1`.
 - The lock was restored from the backup and reinstalled with `composer install`, which brought `laravel/mcp` back to v1.1.2. No tracked file changed.
 - No new deviations.
+
+## Rework round 1
+
+- Finding (minor, documentation): `UPGRADE.md` did not mention the strict `routes.middleware` fallback (D-009), which was only in the CHANGELOG's Breaking list. `UPGRADE.md` now has a table row for "`routes.middleware` as a single string or a keyed array, cast to an array" and step 9. The step says to make `routes.middleware` a list of strings, and that 3.0 ignores any other value and applies the default `api`, `auth:api` with no error.
+- `tests/Feature/DocumentationTest.php`: the upgrade-table dataset has the new row, and the steps dataset checks "Make `routes.middleware` a list of strings" and "applies the default `api`, `auth:api` instead".
+- `composer test:unit` passes: 390 tests, 997 assertions.

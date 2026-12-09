@@ -16,6 +16,7 @@ Keystone 3.0 keeps only generic helpers. Audit and history move to Keen v3, and 
 | `Cortex\CortexIntegration` | Cortex v3 internals; nothing to call. |
 | `ConfigShape` checking `audit`/`cortex` | Keep the sections in your config; Keystone no longer checks them. |
 | `laravel/ai` suggestion | Gone; Cortex requires it. |
+| `routes.middleware` as a single string or a keyed array, cast to an array | Must be a list of strings; any other value falls back to `api`, `auth:api`. |
 
 ### Steps
 
@@ -27,3 +28,4 @@ Keystone 3.0 keeps only generic helpers. Audit and history move to Keen v3, and 
 6. Add Keen: require `refactor-circus/keen ^3.0` when the package emits audit hooks or `Auditable` events. A package that does neither needs no Keen requirement.
 7. Keep the `audit` and `cortex` sections of the config: Keen and Cortex read them. `ConfigShape` no longer checks them and ignores them wherever they sit.
 8. MCP requests made inside a caller's `Surface::using()` or after `Surface::enter()` now record that surface instead of `mcp`. Pair every `enter()` with `leave()`, and prefer `using()`.
+9. Make `routes.middleware` a list of strings, such as `['api', 'auth:sanctum']`. 2.x cast a single string or a keyed array to an array; 3.0 ignores any value that is not a list of strings and applies the default `api`, `auth:api` instead, with no error.
