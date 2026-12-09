@@ -1,0 +1,11 @@
+id: 2026-12-09-1520-trackable-events-contract
+title: 'Trackable events contract'
+status: written
+created: '2026-12-09 15:20'
+ticket: { provider: github, key: "#18", url: https://github.com/Refactor-Circus/Keystone/issues/18 }
+standards:
+  refactor-circus/standards:
+    version: dev-main
+    reference: a5b675396232
+blocks:
+  - Spotlight package (workspace spec 2026-12-09-1449-spotlight-first-party-product-analytics) builds against this
