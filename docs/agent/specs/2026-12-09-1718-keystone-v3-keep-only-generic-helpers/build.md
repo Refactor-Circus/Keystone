@@ -33,3 +33,7 @@ Remove audit, history and Cortex; keep an entered surface. Criteria 1, 2, 4, 5, 
 
 - `TestingHelpersTest` lost its only positive `McpTools::call()` output-schema case (it used the deleted history tool). No remaining fixture tool declares an output schema, and adding one is outside this group's files. Group 2's criterion 20 cases (`McpTools::call()` with a tool instance, schema still checked) restore that coverage.
 - `tests/Feature/DocumentationTest.php` still expects `registerCortex()`/`loadHistoryRoutes()` in the README. Both files belong to Group 4, and the test keeps passing until then because the README is unchanged.
+
+### Retry check
+
+- The retry found every task of the group already committed (dabeae4); no code changes were needed. Re-checked: `composer lint:check` and `composer analyse` pass; the group's test files (`PackageFilesTest`, `ArchTest`, `ConfigShapeTest`, `SurfaceTest`, `McpTest`, `TestingHelpersTest`) pass; no file under `src/` matches `/\b(cortex|keen)\b/i`; `AuthorizationContractTest`, `AuthorizationFakesTest`, `AbilitiesTest`, `AuthorizerTest` have no diff against the base; `SurfaceTest` only has additions.
