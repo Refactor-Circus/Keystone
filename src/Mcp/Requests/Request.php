@@ -25,8 +25,9 @@ use RefactorCircus\Keystone\Support\Surface;
  * from the `mcp` surface, or stays `cortex` when a Cortex agent made it.
  *
  * The request finds its package by namespace. With the package's
- * `authorization` config key on, every call acts as the authenticated user
- * and is checked against the policies in its `policies` key.
+ * `authorization.enabled` config key on (the default), every call acts as
+ * the authenticated user and is checked against the policies in its
+ * `policies` key.
  */
 abstract class Request extends McpRequest
 {

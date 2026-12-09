@@ -50,20 +50,60 @@ final class ShowroomServiceProvider extends PackageServiceProvider
 }
 ```
 
-Every base class finds its package by namespace, through the `PackageRegistry`, so nothing else is configured per class. The helpers read a config file every package shapes the same way:
+Every base class finds its package by namespace, through the `PackageRegistry`, so nothing else is configured per class. The helpers read a config file every package shapes the same way, with its shared sections in this order:
 
 ```php
 return [
-    'authorization' => false,
-    'policies' => [/* Model::class => Policy::class */],
-    'routes' => ['enabled' => true, 'prefix' => 'api/showroom', 'middleware' => ['api']],
-    'mcp' => [
-        'web' => ['enabled' => false, 'route' => 'mcp/showroom', 'middleware' => []],
-        'local' => ['enabled' => false, 'handle' => 'showroom'],
+    // ...the package's own sections...
+    'routes' => [
+        'enabled' => filter_var(env('SHOWROOM_ROUTES_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+        'prefix' => 'showroom',
+        'middleware' => ['api', 'auth:api'],
     ],
-    'cortex' => ['enabled' => true, 'server' => 'showroom', 'tools' => null, 'tags' => null],
+    'mcp' => [
+        'web' => [
+            'enabled' => filter_var(env('SHOWROOM_MCP_WEB_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+            'route' => 'mcp/showroom',
+            'middleware' => ['api', 'auth:api'],
+        ],
+        'local' => [
+            'enabled' => filter_var(env('SHOWROOM_MCP_LOCAL_ENABLED', env('APP_ENV') === 'local'), FILTER_VALIDATE_BOOLEAN),
+            'handle' => 'showroom',
+        ],
+    ],
+    'authorization' => [
+        'enabled' => filter_var(env('SHOWROOM_AUTHORIZATION_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+    ],
+    // 'abilities' => [...], only when the package names abilities in config
+    'policies' => [/* Model::class => Policy::class */],
+    'audit' => ['enabled' => filter_var(env('SHOWROOM_AUDIT_ENABLED', true), FILTER_VALIDATE_BOOLEAN)],
+    'cortex' => ['enabled' => filter_var(env('SHOWROOM_CORTEX_ENABLED', true), FILTER_VALIDATE_BOOLEAN), 'server' => 'showroom', 'tools' => null],
 ];
 ```
+
+Routes, web MCP, authorization, audit and Cortex are on by default; local MCP (`php artisan mcp:start showroom`) is on only while `APP_ENV` is `local`. Routes and web MCP run behind `auth:api` and must keep an authentication middleware.
+
+Keystone reads every switch as a boolean (env strings such as `"false"` read as false) with a hard default for a published config that leaves it out: routes on, web MCP on, local MCP off, authorization on, audit and Cortex on. A missing prefix falls back to the package key, a missing MCP route to `mcp/{key}`, a missing handle to the key, and missing middleware to `api`, `auth:api`. A package reads its own switches the same way with `Package::flag('some.enabled', $default)`.
+
+### Authorization switch
+
+`authorization.enabled` means the same in every package. On (the default), the package's API, MCP tools and hooks check its policies and abilities. Off, any authenticated caller passes the package's ability checks; the route middleware still authenticates them. Turning it off lets every signed-in caller do everything.
+
+Read it with `Package::authorizes()` (from a provider, `$this->authorizes()`; from domain code, `app(PackageRegistry::class)->get('showroom')->authorizes()`), which `Authorizer`, the request bases and the MCP bases already use. It also reads a plain `'authorization' => false` from a config published before v2.1, and falls back to the package definition's `authorization()` (true unless the package passes false) when the config says nothing.
+
+### Checking the shape
+
+Every package checks its shipped config from a test:
+
+```php
+use RefactorCircus\Keystone\Testing\ConfigShape;
+
+it('follows the suite config pattern', function (): void {
+    ConfigShape::assertFollowsSuitePattern('showroom', dirname(__DIR__, 2).'/config/showroom.php');
+});
+```
+
+Given the file's path, it evaluates the file under a local and a non-local `APP_ENV`; given an array, it checks it against the current one. It fails, naming every departure, unless the shared sections are present (routes, mcp with web and local, authorization, policies) and in the order above; routes, web MCP, authorization, and audit and Cortex when present, default to `true`; local MCP defaults to `APP_ENV === 'local'`; the MCP route is `mcp/{key}` and the handle `{key}`; and routes and web MCP middleware include `auth:api`. `ConfigShape::violations()` returns the same list without failing.
 
 ## What it provides
 
@@ -76,12 +116,13 @@ return [
 | `Models\Concerns\DispatchesModelEvents` | Maps each Eloquent hook to `Domains\{Domain}\Events\{Entity}{Hook}Event` |
 | `Support\ServiceProvider` | Domain provider base: `loadApiRoutesFrom()`, `keepMorphAliases()` |
 | `Support\PackageServiceProvider` | Main provider base, as above |
-| `Auth\Authorizer` | The `authorization` switch, Gate checks on models (`can()`) and named abilities in a scope (`allows()`) |
+| `Auth\Authorizer` | The `authorization.enabled` switch (`Package::authorizes()`), Gate checks on models (`can()`) and named abilities in a scope (`allows()`) |
 | `Authorization\Contracts\Permissions`, `Roles`, `Scope` | The authorization contract a role store implements, with a Gate fallback (see below) |
 | `Http\Requests\Request` | FormRequest with `persist()`, `actor()`, `allows()`, `allowsEach()`; guests get 401, others 403 |
 | `Http\Resources\JsonResource`, `Http\Resources\ResourceCollection` | API resources that answer MCP with the HTTP payload: `->toStructuredResponse()` gives `{data, meta?, ...additional}`. Each resource describes its fields in `schema()`, and a tool declares its output with `XResource::structuredSchema()` / `collectionSchema()` |
 | `Pagination\Pagination` | How a list pages - `pages()` (with a total), `simple()` (without) or `cursor()` - as one definition: its validation `rules()`, the tool input `schema()`, and the `meta()` its answer carries. `JsonResource::collectionSchema($schema, $pagination)` takes it |
 | `Testing\McpTools`, `Testing\Parity`, `Testing\Arch` | Test helpers: call a tool as a client does with its output schema checked, list Actions a surface cannot reach, and the architecture checks every package runs |
+| `Testing\ConfigShape` | `assertFollowsSuitePattern($key, $pathOrArray)` and `violations()`: the package's config follows the suite's shared sections and defaults |
 | `Testing\StructuredSchema` | `violations($tool->toArray()['outputSchema'], $structuredContent)` lists where a tool's output breaks its declared schema, including fields it doesn't declare |
 | `Mcp\Requests\Request`, `Mcp\Tool`, `Mcp\Server` | The same pattern for MCP, with Cortex overrides |
 | `Cortex\CortexIntegration` | Registers a package's server and tools with Cortex when it is installed |
@@ -244,7 +285,7 @@ app(Abilities::class)
 
 ### Checking
 
-`Authorizer::can($user, $ability, $model)` asks the Gate about a model, so the package's policy decides; it is unchanged. `Authorizer::allows($user, $ability, $scope)` asks the bound `Permissions` about a named ability, and like `can()` is true while the package's `authorization` key is off. A policy method asks the contract through `Policy::allowsAbility($user, $ability, $scope)`, for guests too:
+`Authorizer::can($user, $ability, $model)` asks the Gate about a model, so the package's policy decides; it is unchanged. `Authorizer::allows($user, $ability, $scope)` asks the bound `Permissions` about a named ability, and like `can()` is true while the package's `authorization.enabled` key is off. A policy method asks the contract through `Policy::allowsAbility($user, $ability, $scope)`, for guests too:
 
 ```php
 final class WidgetPolicy extends Policy

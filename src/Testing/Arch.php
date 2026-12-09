@@ -138,14 +138,13 @@ final class Arch
             $namespace = Str::of($model)->beforeLast('\\')->replaceEnd('\\Models', '');
             $prefix = Str::replaceEnd('Model', '', class_basename($model));
 
-            $missing = array_values(array_filter(
-                $hooks,
-                fn (string $hook): bool => ! class_exists($namespace.'\\Events\\'.$prefix.Str::ucfirst($hook).'Event'),
-            ));
-
-            if (! in_array(DispatchesModelEvents::class, $traits, true)) {
-                array_unshift($missing, 'DispatchesModelEvents');
-            }
+            $missing = [
+                ...(in_array(DispatchesModelEvents::class, $traits, true) ? [] : ['DispatchesModelEvents']),
+                ...array_values(array_filter(
+                    $hooks,
+                    fn (string $hook): bool => ! class_exists($namespace.'\\Events\\'.$prefix.Str::ucfirst($hook).'Event'),
+                )),
+            ];
 
             if ($missing !== []) {
                 $gaps[class_basename($model)] = $missing;

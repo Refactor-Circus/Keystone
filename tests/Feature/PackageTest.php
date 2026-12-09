@@ -72,7 +72,7 @@ it('authorizes through the gate only when the package asks for it', function ():
 
     $this->postJson('/acme/widgets', ['name' => 'Sprocket'])->assertCreated();
 
-    config()->set('acme.authorization', true);
+    config()->set('acme.authorization.enabled', true);
 
     // A guest is refused as unauthenticated; the route middleware let them in.
     $this->postJson('/acme/widgets', ['name' => 'Sprocket'])->assertUnauthorized();

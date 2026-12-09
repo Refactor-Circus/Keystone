@@ -32,6 +32,9 @@ abstract class TestCase extends Orchestra
                 'web' => ['enabled' => true, 'route' => 'mcp/acme', 'middleware' => []],
                 'local' => ['enabled' => true, 'handle' => 'acme'],
             ],
+            // Acme's tests call its routes and tools as a guest; the tests
+            // that check authorization turn it back on.
+            'authorization' => ['enabled' => false],
         ]);
     }
 

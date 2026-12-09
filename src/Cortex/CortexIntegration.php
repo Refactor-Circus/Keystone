@@ -62,7 +62,7 @@ final readonly class CortexIntegration
     public function active(): bool
     {
         return $this->package->server !== null
-            && $this->config->get($this->package->configKey('cortex.enabled'), true) === true
+            && $this->package->flag('cortex.enabled', true)
             && class_exists(CortexServiceProvider::class)
             && $this->app->getProvider(CortexServiceProvider::class) !== null;
     }

@@ -35,10 +35,10 @@ final class Package
     public private(set) ?string $server = null;
 
     /**
-     * Whether calls are authorized through the Gate when the package's
-     * `authorization` config key is not set.
+     * Whether calls are authorized when the package's `authorization.enabled`
+     * config key is not set: on unless the package says otherwise.
      */
-    public private(set) bool $authorization = false;
+    public private(set) bool $authorization = true;
 
     /**
      * The package's own rule for who may read its history, in place of the
@@ -125,8 +125,36 @@ final class Package
      */
     public function audits(): bool
     {
-        return app(Repository::class)->get($this->configKey('audit.enabled'), true) !== false
-            && app(AuditTrail::class)->available();
+        return $this->flag('audit.enabled', true) && app(AuditTrail::class)->available();
+    }
+
+    /**
+     * Whether the package checks its policies and abilities: its
+     * `authorization.enabled` config key, or a plain `authorization` bool
+     * from a config published before v2.1. On when neither is set, unless
+     * the package's definition turned the fallback off with
+     * `authorization(false)`. Off, any signed-in caller passes the package's
+     * ability checks; the route middleware still authenticates them.
+     */
+    public function authorizes(): bool
+    {
+        $value = app(Repository::class)->get($this->configKey('authorization'));
+
+        if (is_array($value)) {
+            return self::toBool($value['enabled'] ?? null, $this->authorization);
+        }
+
+        return self::toBool($value, $this->authorization);
+    }
+
+    /**
+     * A boolean switch under the package's config file, such as
+     * `routes.enabled`: env strings like `"false"` read as false, and an
+     * absent or unreadable value falls back to the default.
+     */
+    public function flag(string $path, bool $default): bool
+    {
+        return self::toBool(app(Repository::class)->get($this->configKey($path)), $default);
     }
 
     /**
@@ -135,6 +163,19 @@ final class Package
     public function configKey(string $path): string
     {
         return $this->key.'.'.$path;
+    }
+
+    private static function toBool(mixed $value, bool $default): bool
+    {
+        if (is_bool($value)) {
+            return $value;
+        }
+
+        if (! is_scalar($value)) {
+            return $default;
+        }
+
+        return filter_var($value, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? $default;
     }
 
     /**
