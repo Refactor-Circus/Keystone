@@ -30,3 +30,7 @@ Trackable contract, TracksEvent trait and TrackedEventName enum.
 ### Deviations
 
 - Touched `tests/Feature/DocumentationTest.php`, outside the group's file list, to drop its stale `2.1.x-dev` alias assertion.
+
+### Retry
+
+- Reviewed the committed group 1 work against criteria 1 to 6: every task was already done, so no code changed. Pint and PHPStan pass; the full `composer test` run is left to the gate.
