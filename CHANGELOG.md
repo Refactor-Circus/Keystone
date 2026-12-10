@@ -2,7 +2,7 @@
 
 ## [Unreleased](https://github.com/Refactor-Circus/Keystone/compare/v2.1.0...main)
 
-To be released as v3.0.0, a major release: Keystone keeps only generic helpers and names no suite package. Keen v3 and Cortex v3 take over the removed features; every other suite package stays on `^2.1` until its own migration. See [UPGRADE.md](UPGRADE.md).
+Released as v3.0.0, a major release: Keystone keeps only generic helpers and names no suite package. Keen v3 and Cortex v3 take over the removed features; every other suite package stays on `^2.1` until its own migration. See [UPGRADE.md](UPGRADE.md).
 
 ### Breaking
 
