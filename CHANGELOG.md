@@ -2,12 +2,37 @@
 
 ## [Unreleased](https://github.com/Refactor-Circus/Keystone/compare/v3.0.2...HEAD)
 
-Released as v3.0.0, a major release: Keystone keeps only generic helpers and names no suite package. Keen v3 and Cortex v3 take over the removed features; every other suite package stays on `^2.1` until its own migration. See [UPGRADE.md](UPGRADE.md).
+### Changed
+
+- Require `laravel/mcp` `^1.3`, up from its earlier minimum: past both fixed advisories (the OAuth redirect, fixed in 1.0.1, and the client redirect SSRF, fixed in 1.2.1).
+
+### Fixed
+
+- Composer could not install any `laravel/mcp` release: Packagist lists `PKSA-88pq-9bwm-q4nh` with a version range that matches every release. `composer.json` now ignores that ID; the issue it describes was fixed in `laravel/mcp` 1.1.0 and 0.9.7.
+
+## [v3.0.2](https://github.com/Refactor-Circus/Keystone/compare/v3.0.1...v3.0.2) - 2026-12-10
+
+### Changed
+
+- Require Laravel `^13.46` (`laravel/framework`), up from `^13.35`.
+
+### Fixed
+
+- Composer could not install any Laravel 13 release: Packagist lists two advisories, `PKSA-4hy6-m98j-dz9f` and `PKSA-8qx3-n5y5-vvnd`, with version ranges that match every later release. `composer.json` now ignores those two IDs; the issues they describe were fixed in Laravel 13.27.0 and 12.1.1.
+
+## [v3.0.1](https://github.com/Refactor-Circus/Keystone/compare/v3.0.0...v3.0.1) - 2026-12-09
 
 ### Breaking
 
 - Keystone requires `laravel/passport` `^13.12`: the suite supports Passport (OAuth) only.
 - `Surface` names a package's JSON API `api`, not `http`, and tells browsers from API clients: a `{key}.*` route called by a user Passport signed in from its `CreateFreshApiToken` cookie (a `TransientToken`) is `web`; one called with a Passport access token, or by a guest, is `api`. A surface entered with `using()` or `enter()`, or named for a route prefix with `route()`, still wins.
+
+## [v3.0.0](https://github.com/Refactor-Circus/Keystone/compare/v2.1.0...v3.0.0) - 2026-12-09
+
+Released as v3.0.0, a major release: Keystone keeps only generic helpers and names no suite package. Keen v3 and Cortex v3 take over the removed features; every other suite package stays on `^2.1` until its own migration. See [UPGRADE.md](UPGRADE.md).
+
+### Breaking
+
 - Audit and history move to Keen v3. Removed: `Audit\AuditHooks`, `Audit\History`, `Audit\NullAuditTrail`, `Audit\Contracts\AuditTrail`, `Audit\Contracts\Auditable`, `Audit\Data\AuditEntry`, `Audit\Data\AuditFilter`, `Audit\Data\AuditPage`, `Contracts\UnauditedActionEvent`, `Http\Controllers\HistoryController`, `Http\Requests\ListHistoryRequest`, `Mcp\Requests\ListHistoryMcpRequest` and `Mcp\Tools\ListHistoryTool`.
 - `Package::audits()`, `Package::authorizeHistory()`, `decidesHistory()` and `allowsHistory()` are removed, and so is the history rule `Package` held. A package registers its history rule with Keen v3.
 - `PackageServiceProvider::loadHistoryRoutes()` and `Mcp\Server::withoutHistory()` are removed; `Mcp\Server::createContext()` no longer filters a history tool out.
@@ -26,16 +51,6 @@ Released as v3.0.0, a major release: Keystone keeps only generic helpers and nam
 - `Support\ServiceProvider::loadApiRoutesFrom(string|Closure $routes, ?Package $package = null)`: loads into another package's API group (its prefix, middleware and `{key}.` name prefix) when given one, and nothing while that package's routes are off or cached. Without one it loads into the provider's own package, as before.
 - `PackageRegistry::each()`: calls back for every registered package, then for each package registered later under a new key.
 - `Testing\McpTools::call()` takes a tool instance as well as a class string, on plain and tool search servers, with the output schema still checked.
-
-## [v3.0.2](https://github.com/Refactor-Circus/Keystone/compare/v2.1.0...v3.0.2) - 2026-12-10
-
-### Changed
-
-- Require Laravel `^13.46` (`laravel/framework`), up from `^13.35`.
-
-### Fixed
-
-- Composer could not install any Laravel 13 release: Packagist lists two advisories, `PKSA-4hy6-m98j-dz9f` and `PKSA-8qx3-n5y5-vvnd`, with version ranges that match every later release. `composer.json` now ignores those two IDs; the issues they describe were fixed in Laravel 13.27.0 and 12.1.1.
 
 ## [v2.1.0](https://github.com/Refactor-Circus/Keystone/compare/v2.0.0...v2.1.0) - 2026-12-09
 

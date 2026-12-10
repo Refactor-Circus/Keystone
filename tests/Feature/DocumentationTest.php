@@ -29,9 +29,9 @@ function releaseChangelog(): string
     return markdownSection(packageFile('CHANGELOG.md'), '## [v2.0.0](https://github.com/Refactor-Circus/Keystone/compare/v0.1.1...v2.0.0) - 2026-11-28');
 }
 
-function unreleasedChangelog(): string
+function v3Changelog(): string
 {
-    return markdownSection(packageFile('CHANGELOG.md'), '## [Unreleased](https://github.com/Refactor-Circus/Keystone/compare/v2.1.0...main)');
+    return markdownSection(packageFile('CHANGELOG.md'), '## [v3.0.0](https://github.com/Refactor-Circus/Keystone/compare/v2.1.0...v3.0.0) - 2026-12-09');
 }
 
 it('keeps the readme free of the dashboard hook and the ui config key', function (): void {
@@ -142,15 +142,15 @@ it('shows only the remaining helpers and config keys in the readme examples', fu
         ->not->toContain("'cortex' =>");
 });
 
-it('states that the unreleased changes are v3.0.0', function (): void {
-    expect(unreleasedChangelog())
+it('files the v3.0.0 notes under their own release heading', function (): void {
+    expect(v3Changelog())
         ->toContain('v3.0.0')
         ->toContain('### Breaking')
         ->toContain('### Added');
 });
 
 it('records every removal of v3.0.0 as breaking', function (string $removal): void {
-    expect(markdownSection(unreleasedChangelog(), '### Breaking'))->toContain($removal);
+    expect(markdownSection(v3Changelog(), '### Breaking'))->toContain($removal);
 })->with([
     'Audit\AuditHooks',
     'Audit\History',
@@ -182,7 +182,7 @@ it('records every removal of v3.0.0 as breaking', function (string $removal): vo
 ]);
 
 it('records every v3.0.0 addition', function (string $addition): void {
-    expect(markdownSection(unreleasedChangelog(), '### Added'))->toContain($addition);
+    expect(markdownSection(v3Changelog(), '### Added'))->toContain($addition);
 })->with([
     'Mcp\McpHooks',
     'tools()',
@@ -198,7 +198,7 @@ it('records every v3.0.0 addition', function (string $addition): void {
 ]);
 
 it('says who takes over the removed features and who stays on 2.1', function (): void {
-    expect(unreleasedChangelog())
+    expect(v3Changelog())
         ->toContain('Keen v3 and Cortex v3 take over the removed features')
         ->toContain('every other suite package stays on `^2.1` until its own migration');
 });
