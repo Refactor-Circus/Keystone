@@ -6,7 +6,7 @@
 
 The shared, headless runtime for the Refactor Circus package suite.
 
-Keystone has no routes, views or config of its own. It holds the base classes and contracts every package used to copy, so each package works the same way and works without any dashboard.
+Keystone has no routes, views or config of its own. It holds the generic base classes, contracts and helpers every package used to copy, so each package works the same way and works without any dashboard. It names no other package of the suite: a package that integrates with a sibling requires it, and a package that adds to every other package does so through the [extension hooks](#extension-hooks).
 
 ## Installation
 
@@ -44,8 +44,6 @@ final class ShowroomServiceProvider extends PackageServiceProvider
     {
         $this->registerPolicies();      // showroom.policies
         $this->registerMcpServer();     // showroom.mcp.web / showroom.mcp.local
-        $this->registerCortex();        // showroom.cortex.*, when Cortex is installed
-        $this->loadHistoryRoutes();     // GET {prefix}/history
     }
 }
 ```
@@ -76,14 +74,12 @@ return [
     ],
     // 'abilities' => [...], only when the package names abilities in config
     'policies' => [/* Model::class => Policy::class */],
-    'audit' => ['enabled' => filter_var(env('SHOWROOM_AUDIT_ENABLED', true), FILTER_VALIDATE_BOOLEAN)],
-    'cortex' => ['enabled' => filter_var(env('SHOWROOM_CORTEX_ENABLED', true), FILTER_VALIDATE_BOOLEAN), 'server' => 'showroom', 'tools' => null],
 ];
 ```
 
-Routes, web MCP, authorization, audit and Cortex are on by default; local MCP (`php artisan mcp:start showroom`) is on only while `APP_ENV` is `local`. Routes and web MCP run behind `auth:api` and must keep an authentication middleware.
+Routes, web MCP and authorization are on by default; local MCP (`php artisan mcp:start showroom`) is on only while `APP_ENV` is `local`. Routes and web MCP run behind `auth:api` and must keep an authentication middleware. A package may add sections of its own, or ones another package it integrates with reads; Keystone leaves them alone.
 
-Keystone reads every switch as a boolean (env strings such as `"false"` read as false) with a hard default for a published config that leaves it out: routes on, web MCP on, local MCP off, authorization on, audit and Cortex on. A missing prefix falls back to the package key, a missing MCP route to `mcp/{key}`, a missing handle to the key, and missing middleware to `api`, `auth:api`. A package reads its own switches the same way with `Package::flag('some.enabled', $default)`.
+Keystone reads every switch as a boolean (env strings such as `"false"` read as false) with a hard default for a published config that leaves it out: routes on, web MCP on, local MCP off, authorization on. A missing prefix falls back to the package key, a missing MCP route to `mcp/{key}`, a missing handle to the key, and missing middleware to `api`, `auth:api`. A package reads its own switches the same way with `Package::flag('some.enabled', $default)`.
 
 ### Authorization switch
 
@@ -103,7 +99,7 @@ it('follows the suite config pattern', function (): void {
 });
 ```
 
-Given the file's path, it evaluates the file under a local and a non-local `APP_ENV`; given an array, it checks it against the current one. It fails, naming every departure, unless the shared sections are present (routes, mcp with web and local, authorization, policies) and in the order above; routes, web MCP, authorization, and audit and Cortex when present, default to `true`; local MCP defaults to `APP_ENV === 'local'`; the MCP route is `mcp/{key}` and the handle `{key}`; and routes and web MCP middleware include `auth:api`. `ConfigShape::violations()` returns the same list without failing.
+Given the file's path, it evaluates the file under a local and a non-local `APP_ENV`; given an array, it checks it against the current one. It fails, naming every departure, unless the shared sections `routes`, `mcp` (with `web` and `local`), `authorization`, `abilities` (when present) and `policies` are present and in that order; routes, web MCP and authorization default to `true`; local MCP defaults to `APP_ENV === 'local'`; the MCP route is `mcp/{key}` and the handle `{key}`; and routes and web MCP middleware include `auth:api`. `ConfigShape::violations()` returns the same list without failing.
 
 ## What it provides
 
@@ -112,10 +108,11 @@ Given the file's path, it evaluates the file under a local and a non-local `APP_
 | `Actions\Action` | `execute()` → `protected handle()` base for mutating logic |
 | `Data\Data`, `Data\Missing` | An Action's input as a typed, immutable object that validates itself (see below) |
 | `Contracts\ActionStartingEvent`, `ActionFinishedEvent`, `ModelLifecycleEvent` | The event contracts every package's events implement. Listen to one to hear every package. |
-| `Contracts\ReadActionEvent` | Marks the events of an action that only reads (checking, searching); audit logs skip them whatever their names |
+| `Contracts\ReadActionEvent` | Marks the events of an action that only reads (checking, searching); listeners such as an audit log may skip them whatever their names |
 | `Models\Concerns\DispatchesModelEvents` | Maps each Eloquent hook to `Domains\{Domain}\Events\{Entity}{Hook}Event` |
-| `Support\ServiceProvider` | Domain provider base: `loadApiRoutesFrom()`, `keepMorphAliases()` |
+| `Support\ServiceProvider` | Domain provider base: `loadApiRoutesFrom()` (into its own package's API group, or another package's), `keepMorphAliases()` |
 | `Support\PackageServiceProvider` | Main provider base, as above |
+| `Packages\Package`, `Packages\PackageRegistry` | A package's definition and config switches, and every installed package by key, found by namespace or walked with `each()` |
 | `Auth\Authorizer` | The `authorization.enabled` switch (`Package::authorizes()`), Gate checks on models (`can()`) and named abilities in a scope (`allows()`) |
 | `Authorization\Contracts\Permissions`, `Roles`, `Scope` | The authorization contract a role store implements, with a Gate fallback (see below) |
 | `Http\Requests\Request` | FormRequest with `persist()`, `actor()`, `allows()`, `allowsEach()`; guests get 401, others 403 |
@@ -124,11 +121,11 @@ Given the file's path, it evaluates the file under a local and a non-local `APP_
 | `Testing\McpTools`, `Testing\Parity`, `Testing\Arch` | Test helpers: call a tool as a client does with its output schema checked, list Actions a surface cannot reach, and the architecture checks every package runs |
 | `Testing\ConfigShape` | `assertFollowsSuitePattern($key, $pathOrArray)` and `violations()`: the package's config follows the suite's shared sections and defaults |
 | `Testing\StructuredSchema` | `violations($tool->toArray()['outputSchema'], $structuredContent)` lists where a tool's output breaks its declared schema, including fields it doesn't declare |
-| `Mcp\Requests\Request`, `Mcp\Tool`, `Mcp\Server` | The same pattern for MCP, with Cortex overrides |
-| `Cortex\CortexIntegration` | Registers a package's server and tools with Cortex when it is installed |
+| `Mcp\Requests\Request`, `Mcp\Tool`, `Mcp\Server` | The same pattern for MCP; servers and tools take the tools, instructions and descriptions other packages add through `Mcp\McpHooks` |
+| `Mcp\McpHooks` | What other packages add to every package's MCP server (see [Extension hooks](#extension-hooks)) |
 | `Exceptions\PackageException` | Base for a package's rule-broken exceptions (409 JSON, MCP error text) |
 | `Policies\Policy` | `allowsOn()` defers a child model to its parent's policy, for any signed-in user or a guest; `allowsAbility()` asks the authorization contract |
-| `Support\Surface` | Which surface a call came through: `http`, `mcp`, `cortex`, `cli`, `code`, or one a package or host names for its routes with `route()` |
+| `Support\Surface` | Which surface a call came through: `http`, `mcp`, `cli`, `code`, one a package or host names for its routes with `route()`, or one a caller enters around its own calls with `using()` (an agent runtime, say) |
 
 ## Action input
 
@@ -225,16 +222,63 @@ Rule::exists(Tables::qualified('widgets'), 'id'); // "{connection}.{table}"
 
 `Arch::defaultConnectionUses()` finds code still reaching the default connection through `DB::` or an injected connection. Joins and `whereHas` against host models (users, teams) only work while both sit on the same database.
 
-## Audit seams
+## Extension hooks
 
-Keystone defines how packages talk to an audit log without depending on one. [refactor-circus/keen](https://github.com/Refactor-Circus/Keen) is the audit log; until it is installed, `AuditTrail` is bound to `NullAuditTrail`.
+A package can add to every other package from the outside, without any of them naming it: a route in each package's API, a tool on each package's MCP server, its own server instructions and tool descriptions. The package that does so requires Keystone (and nothing it extends) and fills these hooks from its provider's `boot()`:
 
-- `Audit\Contracts\AuditTrail`: read entries with an `AuditFilter`, get an `AuditPage` of `AuditEntry` values.
-- `Audit\Contracts\Auditable`: an optional interface for action events that name their subject and context.
-- `Audit\AuditHooks`: what a package teaches the log about its models (labels, snapshot extras, subject and scope pickers, context, redacted fields).
-- `Package::authorizeHistory()` lets a package that does not authorize through policies decide who reads its history.
-- `Package::audits()`: whether a package audits - only while Keen is installed, and unless its `{key}.audit.enabled` config key is false. A package registers its `AuditHooks` and anything else audit-related only when it does.
-- `Audit\History` plus `loadHistoryRoutes()` and `Mcp\Tools\ListHistoryTool`: every package serves its own history over HTTP and MCP while it audits. Otherwise the route answers 404, and the tool is not offered on the package's MCP server or to Cortex.
+- `PackageRegistry::each($callback)` calls `$callback(Package $package)` for every package already registered, in registration order, then once for each package registered later under a new key. Callbacks run in the order they were added. Registering a package again under an existing key replaces it without calling them again.
+- `Package::routePrefix()` (`routes.prefix`, else the key; `''` mounts at the root), `Package::routeMiddleware()` (`routes.middleware` when it is a list of strings, else `api`, `auth:api`) and `Package::tools()` (the class strings in the package server's `TOOLS`, else `[]`) describe a package to code outside it.
+- `loadApiRoutesFrom($routes, $package)` on `Support\ServiceProvider` loads routes into another package's API group: its `routePrefix()`, its `routeMiddleware()` and its `{key}.` name prefix. Nothing loads while that package's `routes.enabled` is off or routes are cached, and a package registered after routes are loaded or cached gets none from that call. Without `$package` it loads into the provider's own package, as before.
+- `Mcp\McpHooks`, one shared instance:
+  - `tools(fn (Package $package): iterable)` adds tools, as class strings or `Tool` instances, to every package's server: inside its `ToolSearch` group when it has one, else next to its declared tools.
+  - `instructions(fn (Package $package): ?string)`: the first non-null answer, in registration order, replaces the server's declared instructions.
+  - `description(fn (Tool $tool, Package $package): ?string)`: the first non-null answer, in registration order, replaces a Keystone `Mcp\Tool`'s declared description.
+  - A server or tool no registered package owns never asks the callbacks. A callback that throws is reported, and the server serves its declared tools, instructions or description.
+- `Surface::entered()` is the innermost surface entered with `enter()` or `using()`, or null when none is (a surface that only comes from the route name, the console or the `code` fallback is not entered). An MCP request runs as `Surface::entered() ?? 'mcp'`, so a caller running package tools in process, such as an agent runtime, records its own surface.
+- `McpTools::call($server, $tool)` takes a tool instance as well as a class string, on plain and tool search servers alike, so a test can call a tool a hook adds.
+
+One provider adds `GET {prefix}/reports` and a report tool to every package:
+
+```php
+use Illuminate\Support\Facades\Route;
+use RefactorCircus\Keystone\Mcp\McpHooks;
+use RefactorCircus\Keystone\Packages\Package;
+use RefactorCircus\Keystone\Packages\PackageRegistry;
+use RefactorCircus\Keystone\Support\ServiceProvider;
+
+final class ReportsServiceProvider extends ServiceProvider
+{
+    public function boot(): void
+    {
+        $packages = $this->app->make(PackageRegistry::class);
+
+        // {key}.reports, behind each package's own prefix and middleware
+        $packages->each(fn (Package $package) => $this->loadApiRoutesFrom(
+            fn () => Route::get('reports', ReportController::class)->name('reports')->defaults('package', $package->key),
+            $package,
+        ));
+
+        // a report tool on every package's MCP server
+        $this->app->make(McpHooks::class)->tools(
+            fn (Package $package): array => $package->server !== null ? [new PackageReportTool($package->key)] : [],
+        );
+    }
+}
+```
+
+A package test calls the added tool like any other:
+
+```php
+McpTools::call(ShowroomServer::class, new PackageReportTool('showroom'))->assertOk();
+```
+
+Keep in mind:
+
+- A hook tool whose name is already on the server is skipped and reported: declared tools win, then hook tools in registration order. Avoid duplicate tool names; give hook tools names no package declares.
+- Callbacks run on every request: tools and instructions once per MCP request, descriptions on every `tools/list`, once per tool. Nothing is memoized, so keep them cheap; a callback that queries the database costs a query per call.
+- A description callback must not call `$tool->description()`: that asks the callbacks again and recurses. Use `$tool->name()`.
+- Pair every `enter()` with `leave()`, and prefer `using()`, which leaves even when its callback throws. A surface left entered in a long-lived process stamps every later MCP request with it.
+- `each()` callbacks capture the package key, as above, and resolve the `Package` through `PackageRegistry` when they need it later, rather than holding the instance: a package replaced under the same key does not reach them again.
 
 ## Authorization
 

@@ -6,9 +6,8 @@ namespace RefactorCircus\Keystone\Contracts;
 
 /**
  * Marks the starting or finished event of an action that only reads, such
- * as checking a flag or searching records. Audit logs skip it, whatever its
- * name; without it, refactor-circus/keen only recognises reads named
- * `...Listing`/`...Listed`/`...Showing`/`...Shown`.
+ * as checking a flag or searching records; listeners such as an audit log
+ * may skip it, whatever its name.
  */
 interface ReadActionEvent
 {

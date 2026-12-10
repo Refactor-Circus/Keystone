@@ -61,3 +61,61 @@ it('nests forced surfaces', function (): void {
 
     expect($surface->current())->toBe('cli');
 });
+
+it('names the innermost entered surface, then the outer one once the inner ends', function (): void {
+    $surface = app(Surface::class);
+
+    $seen = $surface->using('outer', function () use ($surface): array {
+        $inner = $surface->using('inner', fn (): ?string => $surface->entered());
+
+        return [$inner, $surface->entered()];
+    });
+
+    expect($seen)->toBe(['inner', 'outer']);
+});
+
+it('has no entered surface after using() returns', function (): void {
+    $surface = app(Surface::class);
+
+    $surface->using('agent', fn (): null => null);
+
+    expect($surface->entered())->toBeNull();
+});
+
+it('has no entered surface after leave()', function (): void {
+    $surface = app(Surface::class);
+
+    $surface->enter('agent');
+
+    expect($surface->entered())->toBe('agent');
+
+    $surface->leave();
+
+    expect($surface->entered())->toBeNull();
+});
+
+it('has no entered surface after a using() callback threw', function (): void {
+    $surface = app(Surface::class);
+
+    expect(fn (): mixed => $surface->using('agent', fn (): never => throw new RuntimeException('Failed.')))
+        ->toThrow(RuntimeException::class, 'Failed.')
+        ->and($surface->entered())->toBeNull();
+});
+
+it('has no entered surface on a new request-scoped instance', function (): void {
+    $previous = app(Surface::class);
+    $previous->enter('agent');
+
+    app()->forgetScopedInstances();
+    $surface = app(Surface::class);
+
+    expect($surface)->not->toBe($previous)
+        ->and($surface->entered())->toBeNull();
+});
+
+it('does not count a route or console surface as entered', function (): void {
+    expect(app(Surface::class)->current())->toBe('cli')
+        ->and(app(Surface::class)->entered())->toBeNull()
+        ->and(surfaceForRoute('acme.widgets.store'))->toBe('http')
+        ->and(app(Surface::class)->entered())->toBeNull();
+});

@@ -4,9 +4,3 @@ parameters:
         - src
         - tests/Fixtures
     tmpDir: build/phpstan
-    ignoreErrors:
-        # Cortex is optional and cannot be a dev dependency (it requires this
-        # package); every Cortex class is referenced behind an active() check.
-        -
-            message: '#RefactorCircus\\Cortex\\#'
-            path: src/Cortex/CortexIntegration.php

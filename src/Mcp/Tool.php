@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace RefactorCircus\Keystone\Mcp;
 
 use Laravel\Mcp\Server\Tool as McpTool;
-use RefactorCircus\Keystone\Cortex\CortexIntegration;
 use RefactorCircus\Keystone\Packages\Package;
 use RefactorCircus\Keystone\Packages\PackageRegistry;
+use Throwable;
 
 /**
  * Base class for every package's MCP tools.
@@ -18,16 +18,30 @@ use RefactorCircus\Keystone\Packages\PackageRegistry;
 abstract class Tool extends McpTool
 {
     /**
-     * Cortex's published description override, when Cortex is installed and
-     * one is published, in place of the code-declared description.
+     * The first non-null answer of the `McpHooks::description()` callbacks,
+     * else the declared description. A tool no package owns never asks them,
+     * and a throwing callback is reported and the declared description kept.
+     *
+     * A description callback must not call `description()` on the tool it is
+     * given: that asks the callbacks again and recurses. Use `name()`.
      */
     public function description(): string
     {
         $package = app(PackageRegistry::class)->for(static::class);
 
-        $override = $package === null ? null : CortexIntegration::for($package)->description($this->name());
+        if ($package === null) {
+            return parent::description();
+        }
 
-        return $override ?? parent::description();
+        try {
+            $description = app(McpHooks::class)->descriptionFor($this, $package);
+        } catch (Throwable $exception) {
+            report($exception);
+
+            $description = null;
+        }
+
+        return $description ?? parent::description();
     }
 
     /**

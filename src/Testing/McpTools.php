@@ -24,22 +24,25 @@ use RefactorCircus\Keystone\Mcp\Server;
  * does not declare fails the test - unless `$checkSchema` is false.
  *
  *     McpTools::call(ShowroomServer::class, ListProductsTool::class, ['per_page' => 5])->assertOk();
+ *
+ * The tool may be given as an instance, such as one another package adds
+ * through `McpHooks`; the server answers with the tool it holds by that name.
  */
 final class McpTools
 {
     /**
      * @param  class-string<Server>  $server
-     * @param  class-string<Tool>  $tool
+     * @param  class-string<Tool>|Tool  $tool
      * @param  array<string, mixed>  $arguments
      */
-    public static function call(string $server, string $tool, array $arguments = [], bool $checkSchema = true): TestResponse
+    public static function call(string $server, string|Tool $tool, array $arguments = [], bool $checkSchema = true): TestResponse
     {
         $entryPoints = (new $server(new FakeTransporter))->createContext()->tools();
 
         $execute = $entryPoints->first(fn (mixed $candidate): bool => $candidate instanceof ExecuteTools);
 
         /** @var Tool $primitive */
-        $primitive = app($tool);
+        $primitive = is_string($tool) ? app($tool) : $tool;
 
         // A server without tool search answers its tools directly.
         if (! $execute instanceof ExecuteTools) {

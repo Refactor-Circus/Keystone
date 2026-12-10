@@ -32,14 +32,4 @@ return [
     ],
 
     'policies' => [],
-
-    'audit' => [
-        'enabled' => filter_var(env('ACME_AUDIT_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
-    ],
-
-    'cortex' => [
-        'enabled' => filter_var(env('ACME_CORTEX_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
-        'server' => 'acme',
-        'tools' => null,
-    ],
 ];

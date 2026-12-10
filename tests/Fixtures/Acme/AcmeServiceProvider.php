@@ -30,8 +30,6 @@ final class AcmeServiceProvider extends PackageServiceProvider
     {
         $this->registerPolicies();
         $this->registerMcpServer();
-        $this->registerCortex();
-        $this->loadHistoryRoutes();
         $this->registerNotFoundResponses();
     }
 }

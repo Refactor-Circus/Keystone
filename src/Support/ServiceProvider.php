@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace RefactorCircus\Keystone\Support;
 
 use Closure;
-use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Foundation\CachesRoutes;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -33,27 +32,29 @@ abstract class ServiceProvider extends BaseServiceProvider
     }
 
     /**
-     * Load a routes file, or a closure declaring routes, inside the package's
-     * JSON API route group, unless its `routes.enabled` config key is off (it
-     * is on when absent). The group falls back to the package key as prefix
-     * and `api`, `auth:api` as middleware when the config leaves them out.
+     * Load a routes file, or a closure declaring routes, inside a package's
+     * JSON API route group: this provider's own package, or the one given,
+     * so a provider can add a route to another package (or, through
+     * `PackageRegistry::each()`, to every package). Nothing loads while that
+     * package's `routes.enabled` config key is off (it is on when absent) or
+     * routes are cached. The group takes the package's `routePrefix()`,
+     * `routeMiddleware()` and its `{key}.` name prefix.
+     *
+     * Routes load once, when this is called: a package registered after
+     * routes are loaded or cached gets none from that call.
      */
-    protected function loadApiRoutesFrom(string|Closure $routes): void
+    protected function loadApiRoutesFrom(string|Closure $routes, ?Package $package = null): void
     {
-        $package = $this->package();
-        $config = $this->app->make(Repository::class);
+        $package ??= $this->package();
 
         if (! $package->flag('routes.enabled', true) || $this->routesAreCached()) {
             return;
         }
 
-        $prefix = $config->get($package->configKey('routes.prefix'));
-        $prefix = is_string($prefix) ? $prefix : $package->key;
-
-        /** @var array<int, string> $middleware */
-        $middleware = (array) $config->get($package->configKey('routes.middleware'), ['api', 'auth:api']);
-
-        Route::prefix($prefix)->middleware($middleware)->name($package->key.'.')->group($routes);
+        Route::prefix($package->routePrefix())
+            ->middleware($package->routeMiddleware())
+            ->name($package->key.'.')
+            ->group($routes);
     }
 
     /**

@@ -4,14 +4,15 @@ declare(strict_types=1);
 
 namespace RefactorCircus\Keystone\Packages;
 
+use Closure;
 use RefactorCircus\Keystone\Exceptions\UnknownPackageException;
 
 /**
  * Every package of the suite that is installed, by key.
  *
  * Each package registers itself from its service provider. Base classes then
- * find the package a class belongs to by namespace, and the audit log names
- * the package a change came from.
+ * find the package a class belongs to by namespace, and listeners such as an
+ * audit log can name the package a change came from.
  */
 final class PackageRegistry
 {
@@ -28,11 +29,62 @@ final class PackageRegistry
      */
     private array $owners = [];
 
+    /**
+     * The callbacks given to `each()`, in the order they were added.
+     *
+     * @var list<Closure(Package): void>
+     */
+    private array $callbacks = [];
+
+    /**
+     * Store a package under its key. A new key is handed to every `each()`
+     * callback, in the order they were added; a key already registered is
+     * replaced without calling them again.
+     */
     public function register(Package $package): Package
     {
         $this->owners = [];
+        $new = ! isset($this->packages[$package->key]);
+        $this->packages[$package->key] = $package;
 
-        return $this->packages[$package->key] = $package;
+        if ($new) {
+            foreach ($this->callbacks as $callback) {
+                $callback($package);
+            }
+        }
+
+        return $package;
+    }
+
+    /**
+     * Call back once for every package registered so far, in registration
+     * order, and once for each package registered later under a new key -
+     * so another package can add something to every package, whichever
+     * provider runs first. A package the callback itself registers reaches
+     * it too.
+     *
+     * Replacing a package under a key it already has does not call back
+     * again, so a callback that needs the package later should keep its key
+     * and resolve it through the registry, not hold on to the instance.
+     *
+     * @param  Closure(Package): void  $callback
+     */
+    public function each(Closure $callback): void
+    {
+        $visited = [];
+
+        // Walk the live list until nothing is left, so a package registered
+        // during the walk is reached once, in registration order.
+        do {
+            $pending = array_diff_key($this->packages, $visited);
+
+            foreach (array_keys($pending) as $key) {
+                $visited[$key] = true;
+                $callback($this->packages[$key]);
+            }
+        } while ($pending !== []);
+
+        $this->callbacks[] = $callback;
     }
 
     public function has(string $key): bool

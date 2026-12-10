@@ -42,6 +42,35 @@ it('names no dashboard and reads no ui config in the package source', function (
     expect($offenders)->toBeEmpty();
 });
 
+arch('the package source never uses the audit log, the agent runtime or laravel/ai')
+    ->expect('RefactorCircus\Keystone')
+    ->not->toUse(['RefactorCircus\Keen', 'RefactorCircus\Cortex', 'Laravel\Ai']);
+
+it('names neither the audit log nor the agent runtime package anywhere in the shipped files', function (): void {
+    $root = dirname(__DIR__);
+    $offenders = [];
+
+    foreach (['src', 'config', 'stubs'] as $folder) {
+        if (! is_dir($root.'/'.$folder)) {
+            continue;
+        }
+
+        $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root.'/'.$folder, FilesystemIterator::SKIP_DOTS));
+
+        foreach ($files as $file) {
+            if (! $file instanceof SplFileInfo || ! $file->isFile()) {
+                continue;
+            }
+
+            if (preg_match('/\b(cortex|keen)\b/i', (string) file_get_contents($file->getPathname())) === 1) {
+                $offenders[] = $file->getPathname();
+            }
+        }
+    }
+
+    expect($offenders)->toBeEmpty();
+});
+
 arch('the authorization contracts are interfaces')
     ->expect('RefactorCircus\Keystone\Authorization\Contracts')
     ->toBeInterfaces();

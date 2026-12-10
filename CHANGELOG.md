@@ -2,6 +2,29 @@
 
 ## [Unreleased](https://github.com/Refactor-Circus/Keystone/compare/v2.1.0...main)
 
+Released as v3.0.0, a major release: Keystone keeps only generic helpers and names no suite package. Keen v3 and Cortex v3 take over the removed features; every other suite package stays on `^2.1` until its own migration. See [UPGRADE.md](UPGRADE.md).
+
+### Breaking
+
+- Audit and history move to Keen v3. Removed: `Audit\AuditHooks`, `Audit\History`, `Audit\NullAuditTrail`, `Audit\Contracts\AuditTrail`, `Audit\Contracts\Auditable`, `Audit\Data\AuditEntry`, `Audit\Data\AuditFilter`, `Audit\Data\AuditPage`, `Contracts\UnauditedActionEvent`, `Http\Controllers\HistoryController`, `Http\Requests\ListHistoryRequest`, `Mcp\Requests\ListHistoryMcpRequest` and `Mcp\Tools\ListHistoryTool`.
+- `Package::audits()`, `Package::authorizeHistory()`, `decidesHistory()` and `allowsHistory()` are removed, and so is the history rule `Package` held. A package registers its history rule with Keen v3.
+- `PackageServiceProvider::loadHistoryRoutes()` and `Mcp\Server::withoutHistory()` are removed; `Mcp\Server::createContext()` no longer filters a history tool out.
+- The Cortex integration moves to Cortex v3: `Cortex\CortexIntegration` and `PackageServiceProvider::registerCortex()` are removed, and `Mcp\Server`, `Mcp\Tool` and `Mcp\Requests\Request` no longer look Cortex up. Instruction and description overrides come through `Mcp\McpHooks`.
+- `KeystoneServiceProvider` no longer binds `Audit\AuditHooks` or `Audit\Contracts\AuditTrail` (to `NullAuditTrail`).
+- `ConfigShape::SECTIONS` is `['routes', 'mcp', 'authorization', 'abilities', 'policies']`: `Testing\ConfigShape` no longer checks the `audit` and `cortex` sections or their `enabled` defaults, and ignores them when present.
+- `laravel/ai` leaves `require-dev` and `suggest`, and `phpstan.neon.dist` drops its Cortex ignore. `dev-main` is now aliased to `3.0.x-dev`, so the suite's `^2.1` constraints no longer resolve `main`.
+- `Mcp\Requests\Request::persist()` runs its action as `Surface::entered() ?? 'mcp'`: an MCP request made inside a caller's `Surface::using()` or after `Surface::enter()` now records that surface instead of `mcp`. Outside one it still records `mcp`.
+- `loadApiRoutesFrom()` uses a package's `routes.middleware` only when it is a list of strings; any other value (a single string, a keyed array) now falls back to `api`, `auth:api` instead of being cast to an array.
+
+### Added
+
+- `Mcp\McpHooks`, a shared instance other packages fill from `boot()`: `tools()` adds tools (class strings or `Tool` instances) to every package's MCP server, inside its `ToolSearch` group when it has one; `instructions()` and `description()` replace a server's instructions and a tool's description with the first non-null answer. A hook tool whose name is taken is skipped and reported, a callback that throws is reported and the declared value served, and a server or tool no package owns never asks the callbacks. `toolsFor()`, `instructionsFor()` and `descriptionFor()` read them.
+- `Surface::entered()`: the innermost surface entered with `enter()` or `using()`, or null.
+- `Package::routePrefix()` (`routes.prefix`, else the key), `Package::routeMiddleware()` (`routes.middleware` when it is a list of strings, else `api`, `auth:api`) and `Package::tools()` (the package server's `TOOLS`, else `[]`).
+- `Support\ServiceProvider::loadApiRoutesFrom(string|Closure $routes, ?Package $package = null)`: loads into another package's API group (its prefix, middleware and `{key}.` name prefix) when given one, and nothing while that package's routes are off or cached. Without one it loads into the provider's own package, as before.
+- `PackageRegistry::each()`: calls back for every registered package, then for each package registered later under a new key.
+- `Testing\McpTools::call()` takes a tool instance as well as a class string, on plain and tool search servers, with the output schema still checked.
+
 ## [v2.1.0](https://github.com/Refactor-Circus/Keystone/compare/v2.0.0...v2.1.0) - 2026-12-09
 
 Released as v2.1.0 with the rest of the suite, to match Atrium 2.1. Every package's config now shares one pattern, on by default.

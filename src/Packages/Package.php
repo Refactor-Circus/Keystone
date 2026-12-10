@@ -4,20 +4,18 @@ declare(strict_types=1);
 
 namespace RefactorCircus\Keystone\Packages;
 
-use Closure;
-use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Config\Repository;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Laravel\Mcp\Server;
-use RefactorCircus\Keystone\Audit\Contracts\AuditTrail;
+use Laravel\Mcp\Server\Tool;
 
 /**
  * One package of the suite, as the shared runtime knows it.
  *
- * The key names the package's config file, route names and audit source
- * (`showroom`); the namespace is how a class is traced back to the package
- * that owns it, so base classes find their package without being told.
+ * The key names the package's config file, its route names and the source
+ * listeners such as an audit log record (`showroom`); the namespace is how a
+ * class is traced back to the package that owns it, so base classes find
+ * their package without being told.
  *
  *     Package::make('showroom', 'RefactorCircus\Showroom')
  *         ->label('Showroom')
@@ -39,14 +37,6 @@ final class Package
      * config key is not set: on unless the package says otherwise.
      */
     public private(set) bool $authorization = true;
-
-    /**
-     * The package's own rule for who may read its history, in place of the
-     * subject's `view` policy and the `viewAuditLog` ability.
-     *
-     * @var (Closure(?Authenticatable, Model|class-string<Model>|null): bool)|null
-     */
-    private ?Closure $historyCheck = null;
 
     private function __construct(
         public private(set) string $key,
@@ -86,49 +76,6 @@ final class Package
     }
 
     /**
-     * Decide who may read the package's history with the package's own rule,
-     * such as the permission that guards the rest of its API, for a package
-     * that does not authorize through policies. The check receives the user
-     * and the subject asked about: a model, its class once the model is gone,
-     * or null for the whole history.
-     *
-     * @param  Closure(?Authenticatable, Model|class-string<Model>|null): bool  $check
-     */
-    public function authorizeHistory(Closure $check): self
-    {
-        $this->historyCheck = $check;
-
-        return $this;
-    }
-
-    public function decidesHistory(): bool
-    {
-        return $this->historyCheck !== null;
-    }
-
-    /**
-     * Whether the package's own history rule lets the user read about the
-     * subject. Without a rule, it does.
-     *
-     * @param  Model|class-string<Model>|null  $subject
-     */
-    public function allowsHistory(?Authenticatable $user, Model|string|null $subject = null): bool
-    {
-        return $this->historyCheck === null || ($this->historyCheck)($user, $subject) === true;
-    }
-
-    /**
-     * Whether the package records to and reads from the suite's audit log:
-     * only while one is installed (refactor-circus/keen), and unless the
-     * package's `audit.enabled` config key turns it off. While it does not,
-     * its history route and tool are not offered at all.
-     */
-    public function audits(): bool
-    {
-        return $this->flag('audit.enabled', true) && app(AuditTrail::class)->available();
-    }
-
-    /**
      * Whether the package checks its policies and abilities: its
      * `authorization.enabled` config key, or a plain `authorization` bool
      * from a config published before v2.1. On when neither is set, unless
@@ -163,6 +110,76 @@ final class Package
     public function configKey(string $path): string
     {
         return $this->key.'.'.$path;
+    }
+
+    /**
+     * The path prefix of the package's JSON API routes: its `routes.prefix`
+     * config key when that is a string - an empty one mounts the routes at
+     * the root - else the package key.
+     */
+    public function routePrefix(): string
+    {
+        $prefix = app(Repository::class)->get($this->configKey('routes.prefix'));
+
+        return is_string($prefix) ? $prefix : $this->key;
+    }
+
+    /**
+     * The middleware of the package's JSON API routes: its
+     * `routes.middleware` config key when that is a list of strings, else
+     * `api` and `auth:api`. A single string, a keyed array or a list holding
+     * anything but strings falls back to the default rather than guessing.
+     *
+     * @return list<string>
+     */
+    public function routeMiddleware(): array
+    {
+        $middleware = app(Repository::class)->get($this->configKey('routes.middleware'));
+
+        if (! is_array($middleware) || ! array_is_list($middleware)) {
+            return ['api', 'auth:api'];
+        }
+
+        $names = [];
+
+        foreach ($middleware as $name) {
+            if (! is_string($name)) {
+                return ['api', 'auth:api'];
+            }
+
+            $names[] = $name;
+        }
+
+        return $names;
+    }
+
+    /**
+     * The tools the package's MCP server declares in its `TOOLS` constant;
+     * none when the package has no server or the server declares no `TOOLS`.
+     *
+     * @return list<class-string<Tool>>
+     */
+    public function tools(): array
+    {
+        if ($this->server === null || ! defined($this->server.'::TOOLS')) {
+            return [];
+        }
+
+        $tools = constant($this->server.'::TOOLS');
+
+        if (! is_array($tools)) {
+            return [];
+        }
+
+        $declared = [];
+
+        foreach ($tools as $tool) {
+            if (is_string($tool) && is_a($tool, Tool::class, true)) {
+                $declared[] = $tool;
+            }
+        }
+
+        return $declared;
     }
 
     private static function toBool(mixed $value, bool $default): bool

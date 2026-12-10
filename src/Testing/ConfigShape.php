@@ -16,11 +16,10 @@ use PHPUnit\Framework\Assert;
  *     authorization{enabled}
  *     abilities   (only when the package names abilities in config)
  *     policies
- *     audit{enabled}               (when the package has one)
- *     cortex{enabled,server,tools} (when the package has one)
  *
- * The sections present appear in that order. By default routes, web MCP,
- * authorization, audit and Cortex are on, local MCP is on only while
+ * The sections present appear in that order; any other section, such as one
+ * another package reads from the same file, is left alone. By default
+ * routes, web MCP and authorization are on, local MCP is on only while
  * `APP_ENV` is `local`, web MCP is served at `mcp/{key}` and locally as
  * `{key}`, and both routes and web MCP run behind `auth:api`.
  *
@@ -38,7 +37,7 @@ final class ConfigShape
      *
      * @var list<string>
      */
-    public const array SECTIONS = ['routes', 'mcp', 'authorization', 'abilities', 'policies', 'audit', 'cortex'];
+    public const array SECTIONS = ['routes', 'mcp', 'authorization', 'abilities', 'policies'];
 
     /**
      * The shared sections every package has.
@@ -141,18 +140,6 @@ final class ConfigShape
 
         if (array_key_exists('policies', $config) && ! is_array($config['policies'])) {
             $violations[] = "[{$key}.policies] must be an array of model => policy classes.";
-        }
-
-        foreach (['audit', 'cortex'] as $optional) {
-            if (! array_key_exists($optional, $config)) {
-                continue;
-            }
-
-            $section = self::section($config, $optional, $key, $violations);
-
-            if ($section !== null) {
-                self::expectSwitch($section, 'enabled', true, "{$key}.{$optional}.enabled", $violations);
-            }
         }
 
         return $violations;
