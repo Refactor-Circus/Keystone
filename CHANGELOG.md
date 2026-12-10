@@ -6,6 +6,8 @@ Released as v3.0.0, a major release: Keystone keeps only generic helpers and nam
 
 ### Breaking
 
+- Keystone requires `laravel/passport` `^13.12`: the suite supports Passport (OAuth) only.
+- `Surface` names a package's JSON API `api`, not `http`, and tells browsers from API clients: a `{key}.*` route called by a user Passport signed in from its `CreateFreshApiToken` cookie (a `TransientToken`) is `web`; one called with a Passport access token, or by a guest, is `api`. A surface entered with `using()` or `enter()`, or named for a route prefix with `route()`, still wins.
 - Audit and history move to Keen v3. Removed: `Audit\AuditHooks`, `Audit\History`, `Audit\NullAuditTrail`, `Audit\Contracts\AuditTrail`, `Audit\Contracts\Auditable`, `Audit\Data\AuditEntry`, `Audit\Data\AuditFilter`, `Audit\Data\AuditPage`, `Contracts\UnauditedActionEvent`, `Http\Controllers\HistoryController`, `Http\Requests\ListHistoryRequest`, `Mcp\Requests\ListHistoryMcpRequest` and `Mcp\Tools\ListHistoryTool`.
 - `Package::audits()`, `Package::authorizeHistory()`, `decidesHistory()` and `allowsHistory()` are removed, and so is the history rule `Package` held. A package registers its history rule with Keen v3.
 - `PackageServiceProvider::loadHistoryRoutes()` and `Mcp\Server::withoutHistory()` are removed; `Mcp\Server::createContext()` no longer filters a history tool out.
