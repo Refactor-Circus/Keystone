@@ -125,7 +125,7 @@ Given the file's path, it evaluates the file under a local and a non-local `APP_
 | `Mcp\McpHooks` | What other packages add to every package's MCP server (see [Extension hooks](#extension-hooks)) |
 | `Exceptions\PackageException` | Base for a package's rule-broken exceptions (409 JSON, MCP error text) |
 | `Policies\Policy` | `allowsOn()` defers a child model to its parent's policy, for any signed-in user or a guest; `allowsAbility()` asks the authorization contract |
-| `Support\Surface` | Which surface a call came through: `http`, `mcp`, `cli`, `code`, one a package or host names for its routes with `route()`, or one a caller enters around its own calls with `using()` (an agent runtime, say) |
+| `Support\Surface` | Which surface a call came through: `api` (a package's JSON API called with a Passport access token, or by a guest), `web` (the same API called by a browser Passport signed in with its `CreateFreshApiToken` cookie), `mcp`, `cli`, `code`, one a package or host names for its routes with `route()`, or one a caller enters around its own calls with `using()` (an agent runtime, say) |
 
 ## Action input
 

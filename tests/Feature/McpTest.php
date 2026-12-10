@@ -61,7 +61,7 @@ it('marks a call mcp when only the route names a surface', function (): void {
     $request->setRouteResolver(fn (): Route => (new Route('GET', '/', fn (): null => null))->name('acme.widgets.store'));
     app()->instance('request', $request);
 
-    expect(app(Surface::class)->current())->toBe('http');
+    expect(app(Surface::class)->current())->toBe('api');
 
     AcmeServer::tool(ProbeTool::class)->assertStructuredContent(['surface' => 'mcp', 'package' => 'acme']);
 });

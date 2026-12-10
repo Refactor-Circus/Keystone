@@ -18,7 +18,8 @@
     ],
     "require": {
         "php": "^8.5",
-        "laravel/framework": "^13.35"
+        "laravel/framework": "^13.35",
+        "laravel/passport": "^13.12"
     },
     "require-dev": {
         "larastan/larastan": "^3.13",

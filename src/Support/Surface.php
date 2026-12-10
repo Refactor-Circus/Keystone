@@ -4,22 +4,28 @@ declare(strict_types=1);
 
 namespace RefactorCircus\Keystone\Support;
 
+use Illuminate\Auth\AuthManager;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Laravel\Passport\Contracts\OAuthenticatable;
+use Laravel\Passport\TransientToken;
 use RefactorCircus\Keystone\Packages\PackageRegistry;
 
 /**
- * Which surface the current call came through: `http`, `mcp`, `cli`, `code`,
- * one a package or host names for its routes with `route()` (`scim`, `web`, a
- * dashboard's own), or one a caller enters around its own calls (an agent
+ * Which surface the current call came through: `api`, `web`, `mcp`, `cli`,
+ * `code`, one a package or host names for its routes with `route()` (`scim`,
+ * a dashboard's own), or one a caller enters around its own calls (an agent
  * runtime calling tools in process).
  *
  * A surface entered with `using()` or `enter()` wins, the innermost first; the
  * MCP request base enters `mcp` unless a caller already entered one.
  * Otherwise the route decides: a package's `{key}.*` routes are its JSON API,
- * unless a package or host named a more specific prefix. Any other call is
- * `cli` in the console, else `code`.
+ * unless a package or host named a more specific prefix. A call to a
+ * package's JSON API is `web` when a browser made it, signed in by Passport's
+ * `CreateFreshApiToken` cookie, and `api` when an API client did, with a
+ * Passport access token, or when no one signed in. Any other call is `cli` in
+ * the console, else `code`.
  */
 final class Surface
 {
@@ -115,6 +121,10 @@ final class Surface
         if (is_string($name)) {
             $surface = $this->forRoute($name);
 
+            if ($surface === 'api' && $this->fromBrowser()) {
+                return 'web';
+            }
+
             if ($surface !== null) {
                 return $surface;
             }
@@ -139,6 +149,26 @@ final class Surface
         $request = $this->app->bound('request') ? $this->app->make('request') : null;
 
         return $request instanceof Request ? $request : null;
+    }
+
+    /**
+     * Whether a browser made the request: Passport signed its user in from
+     * the `CreateFreshApiToken` cookie, which gives the user a transient
+     * token, where an API client's bearer token is a stored access token.
+     * Only a guard that already resolved its user is asked, so a route that
+     * never authenticated counts as an API call.
+     */
+    private function fromBrowser(): bool
+    {
+        $auth = $this->app->make(AuthManager::class);
+
+        if (! $auth->hasResolvedGuards() || ! $auth->guard()->hasUser()) {
+            return false;
+        }
+
+        $user = $auth->guard()->user();
+
+        return $user instanceof OAuthenticatable && $user->currentAccessToken() instanceof TransientToken;
     }
 
     private function forRoute(string $name): ?string
@@ -166,7 +196,7 @@ final class Surface
         $prefixes = $this->routes;
 
         foreach ($packages as $package) {
-            $prefixes[$package->key.'.'] ??= 'http';
+            $prefixes[$package->key.'.'] ??= 'api';
         }
 
         // The most specific prefix wins: `roster.scim.` before `roster.`.
