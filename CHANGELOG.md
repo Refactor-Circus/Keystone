@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased](https://github.com/Refactor-Circus/Keystone/compare/v2.1.0...main)
+## [Unreleased](https://github.com/Refactor-Circus/Keystone/compare/v3.0.2...HEAD)
 
 Released as v3.0.0, a major release: Keystone keeps only generic helpers and names no suite package. Keen v3 and Cortex v3 take over the removed features; every other suite package stays on `^2.1` until its own migration. See [UPGRADE.md](UPGRADE.md).
 
@@ -26,6 +26,16 @@ Released as v3.0.0, a major release: Keystone keeps only generic helpers and nam
 - `Support\ServiceProvider::loadApiRoutesFrom(string|Closure $routes, ?Package $package = null)`: loads into another package's API group (its prefix, middleware and `{key}.` name prefix) when given one, and nothing while that package's routes are off or cached. Without one it loads into the provider's own package, as before.
 - `PackageRegistry::each()`: calls back for every registered package, then for each package registered later under a new key.
 - `Testing\McpTools::call()` takes a tool instance as well as a class string, on plain and tool search servers, with the output schema still checked.
+
+## [v3.0.2](https://github.com/Refactor-Circus/Keystone/compare/v2.1.0...v3.0.2) - 2026-12-10
+
+### Changed
+
+- Require Laravel `^13.46` (`laravel/framework`), up from `^13.35`.
+
+### Fixed
+
+- Composer could not install any Laravel 13 release: Packagist lists two advisories, `PKSA-4hy6-m98j-dz9f` and `PKSA-8qx3-n5y5-vvnd`, with version ranges that match every later release. `composer.json` now ignores those two IDs; the issues they describe were fixed in Laravel 13.27.0 and 12.1.1.
 
 ## [v2.1.0](https://github.com/Refactor-Circus/Keystone/compare/v2.0.0...v2.1.0) - 2026-12-09
 
@@ -111,5 +121,6 @@ Released as v2.0.0, matching the rest of the suite: Keystone no longer names Atr
 ### Fixed
 
 - A Data field typed `BackedEnum|string` (or the abstract `Data`) no longer fails: the interface is not cast to, so the value falls through to the next type.
-
+  
 - Requires PHP 8.5 or later.
+  
