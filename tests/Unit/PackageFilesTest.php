@@ -73,8 +73,8 @@ it('neither requires nor suggests laravel/ai', function (string $section): void 
     expect($packages)->not->toHaveKey('laravel/ai');
 })->with(['require', 'require-dev', 'suggest']);
 
-it('aliases the main branch as 3.0.x-dev', function (): void {
-    expect(data_get(composerManifest(), 'extra.branch-alias.dev-main'))->toBe('3.0.x-dev');
+it('aliases the main branch as 4.0.x-dev', function (): void {
+    expect(data_get(composerManifest(), 'extra.branch-alias.dev-main'))->toBe('4.0.x-dev');
 });
 
 it('has no static analysis exception for the agent runtime', function (): void {

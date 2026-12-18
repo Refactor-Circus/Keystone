@@ -13,12 +13,10 @@ To be released as v4.0.0, a major release: packages own their MCP tools. See [UP
 - `Auth\Authorizer`, `Package::authorizes()`, `Package::authorization()` and the README's "Authorization switch" say plainly that turning authorization off does not make a surface safe for guests: `Authorizer::authenticated()` is then true for anyone, guests included, and the route middleware is the only authentication. Behaviour is unchanged.
 - `Testing\McpTools` no longer describes calling tools other packages add; it still takes a tool instance.
 - The test base calls `Http::preventStrayRequests()`.
-
-- Require `laravel/mcp` `^1.3`, up from its earlier minimum: past both fixed advisories (the OAuth redirect, fixed in 1.0.1, and the client redirect SSRF, fixed in 1.2.1).
+- `dev-main` is now aliased to `4.0.x-dev`, so the suite's `^4.0` constraints resolve `main`.
 
 ### Fixed
 
-- Composer no longer ignores `PKSA-4hy6-m98j-dz9f`, `PKSA-8qx3-n5y5-vvnd`, `PKSA-88pq-9bwm-q4nh`: Packagist has corrected those advisories' version ranges, so the ignore entries are no longer needed.
 - `Testing\StructuredSchema` and `Testing\McpTools::call()` judge a tool's structured content as the client receives it (its JSON form), so a keyed map emitted as `(object) $map`, `stdClass`, `ArrayObject` or a `JsonSerializable` - empty (`{}`) or not - matches an `object` field instead of failing with "expected object, got stdClass". Lists still match `array`, and a JSON object where a list is declared now fails, on the tool-search path too, which used to flatten `{}` to `[]` (in the check and in the JSON text it adds back). An empty PHP array still passes as an object. Messages name a JSON object `object`, and a schema failure lists its violations. `McpTools::call()` also fails a tool whose structured content is not a JSON object, as the MCP tools spec requires. See "Keyed maps" in the README.
 
 ## [v3.0.3](https://github.com/Refactor-Circus/Keystone/compare/v3.0.2...v3.0.3) - 2026-12-10
