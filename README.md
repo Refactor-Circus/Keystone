@@ -120,12 +120,28 @@ Given the file's path, it evaluates the file under a local and a non-local `APP_
 | `Pagination\Pagination` | How a list pages - `pages()` (with a total), `simple()` (without) or `cursor()` - as one definition: its validation `rules()`, the tool input `schema()`, and the `meta()` its answer carries. `JsonResource::collectionSchema($schema, $pagination)` takes it |
 | `Testing\McpTools`, `Testing\Parity`, `Testing\Arch` | Test helpers: call a tool as a client does with its output schema checked, list Actions a surface cannot reach, and the architecture checks every package runs |
 | `Testing\ConfigShape` | `assertFollowsSuitePattern($key, $pathOrArray)` and `violations()`: the package's config follows the suite's shared sections and defaults |
-| `Testing\StructuredSchema` | `violations($tool->toArray()['outputSchema'], $structuredContent)` lists where a tool's output breaks its declared schema, including fields it doesn't declare |
+| `Testing\StructuredSchema` | `violations($tool->toArray()['outputSchema'], $structuredContent)` lists where a tool's output breaks its declared schema, including fields it doesn't declare. It judges the output's JSON form, as the client receives it (see [Keyed maps](#keyed-maps)) |
 | `Mcp\Requests\Request`, `Mcp\Tool`, `Mcp\Server` | The same pattern for MCP; servers and tools take the tools, instructions and descriptions other packages add through `Mcp\McpHooks` |
 | `Mcp\McpHooks` | What other packages add to every package's MCP server (see [Extension hooks](#extension-hooks)) |
 | `Exceptions\PackageException` | Base for a package's rule-broken exceptions (409 JSON, MCP error text) |
 | `Policies\Policy` | `allowsOn()` defers a child model to its parent's policy, for any signed-in user or a guest; `allowsAbility()` asks the authorization contract |
 | `Support\Surface` | Which surface a call came through: `api` (a package's JSON API called with a Passport access token, or by a guest), `web` (the same API called by a browser Passport signed in with its `CreateFreshApiToken` cookie), `mcp`, `cli`, `code`, one a package or host names for its routes with `route()`, or one a caller enters around its own calls with `using()` (an agent runtime, say) |
+
+### Keyed maps
+
+A field that is a map of keys to values (labels, field errors, counts) is a JSON object, so declare it `$schema->object()`. PHP encodes an empty array as `[]`, a JSON array, so emit a map that may be empty as `(object) $map` (or `new ArrayObject($map)`): it answers `{}` on HTTP and MCP alike. Lists stay plain arrays.
+
+```php
+public function toArray(Request $request): array
+{
+    return [
+        'labels' => (object) $this->labels,   // {} when empty
+        'tags' => $this->tags,                 // []
+    ];
+}
+```
+
+`McpTools::call()` and `StructuredSchema::violations()` check that JSON form: an object of any PHP shape matches `object`, a list matches `array`, and an object where a list is declared fails. An empty PHP array still passes as an object, for output written before maps were objects.
 
 ## Action input
 

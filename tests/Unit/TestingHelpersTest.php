@@ -14,6 +14,7 @@ use RefactorCircus\Keystone\Tests\Fixtures\Acme\Mcp\Tools\ProbeTool;
 use RefactorCircus\Keystone\Tests\Fixtures\Hooks\HooksServiceProvider;
 use RefactorCircus\Keystone\Tests\Fixtures\Hooks\Mcp\SearchServer;
 use RefactorCircus\Keystone\Tests\Fixtures\Hooks\Mcp\Tools\InstanceHookTool;
+use RefactorCircus\Keystone\Tests\Fixtures\Hooks\Mcp\Tools\MapTool;
 use RefactorCircus\Keystone\Tests\Fixtures\Hooks\Mcp\Tools\SearchableTool;
 
 /**
@@ -60,6 +61,49 @@ it('calls a tool given as an instance on a tool-search server, still checking it
     expect(fn () => McpTools::call(SearchServer::class, $outside))->toThrow(AssertionFailedError::class, 'answered outside its outputSchema()');
 
     McpTools::call(SearchServer::class, $outside, checkSchema: false)->assertOk();
+});
+
+/**
+ * A MapTool answering the given content, added to every server through
+ * McpHooks so both fixture servers hold it.
+ *
+ * @param  array<array-key, mixed>  $answer
+ */
+function hookedMapTool(array $answer): MapTool
+{
+    app()->register(HooksServiceProvider::class);
+
+    $tool = new MapTool($answer);
+    app()->forgetInstance(McpHooks::class);
+    app(McpHooks::class)->tools(fn (Package $package): array => [$tool]);
+
+    return $tool;
+}
+
+it('accepts a tool answering JSON objects, empty ones included, on a plain and a tool-search server', function (array $answer, string $text): void {
+    $tool = hookedMapTool($answer);
+
+    McpTools::call(AcmeServer::class, $tool)->assertOk()->assertSee($text);
+    McpTools::call(SearchServer::class, $tool)->assertOk()->assertSee($text);
+})->with([
+    'an empty map' => [['labels' => (object) [], 'tags' => []], '{"labels":{},"tags":[]}'],
+    'a filled map' => [['labels' => (object) ['region' => 'State'], 'tags' => ['a']], '{"labels":{"region":"State"},"tags":["a"]}'],
+]);
+
+it('fails a tool whose output breaks its schema on either server, objects and lists kept apart', function (array $answer, string $violation): void {
+    $tool = hookedMapTool($answer);
+
+    expect(fn () => McpTools::call(AcmeServer::class, $tool))->toThrow(AssertionFailedError::class, $violation)
+        ->and(fn () => McpTools::call(SearchServer::class, $tool))->toThrow(AssertionFailedError::class, $violation);
+})->with([
+    'an object for a list' => [['labels' => (object) [], 'tags' => (object) []], '$.tags: expected array, got object'],
+    'a list for an object' => [['labels' => ['a'], 'tags' => []], '$.labels: expected object, got array'],
+]);
+
+it('fails a tool whose structured content is not a JSON object', function (): void {
+    $tool = hookedMapTool(['a', 'b']);
+
+    expect(fn () => McpTools::call(AcmeServer::class, $tool))->toThrow(AssertionFailedError::class, 'structuredContent must be a JSON object');
 });
 
 it('lists the actions a surface cannot reach, less the deliberate exceptions', function (): void {
