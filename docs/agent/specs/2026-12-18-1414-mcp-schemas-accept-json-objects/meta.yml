@@ -1,6 +1,6 @@
 id: 2026-12-18-1414-mcp-schemas-accept-json-objects
 title: 'MCP schemas accept JSON objects'
-status: approved
+status: done
 created: '2026-12-18 14:14'
 standards:
   refactor-circus/standards:
