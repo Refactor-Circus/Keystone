@@ -83,7 +83,7 @@ Keystone reads every switch as a boolean (env strings such as `"false"` read as 
 
 ### Authorization switch
 
-`authorization.enabled` means the same in every package. On (the default), the package's API, MCP tools and hooks check its policies and abilities. Off, any authenticated caller passes the package's ability checks; the route middleware still authenticates them. Turning it off lets every signed-in caller do everything.
+`authorization.enabled` means the same in every package. On (the default), the package's API, MCP tools and hooks check its policies and abilities. Off, every caller passes the package's ability checks, and the request bases let guests through too (`Authorizer::authenticated()` is true for anyone): the route middleware is the only authentication. Turning it off lets every signed-in caller do everything, and it does not make a surface safe for guests: keep an authentication middleware such as `auth:api` on every route and web MCP server whose package has authorization off, as the shared config requires. It suits an operator API or a trusted server-to-server integration (a client-credentials token carries no user), not a public surface.
 
 Read it with `Package::authorizes()` (from a provider, `$this->authorizes()`; from domain code, `app(PackageRegistry::class)->get('showroom')->authorizes()`), which `Authorizer`, the request bases and the MCP bases already use. It also reads a plain `'authorization' => false` from a config published before v2.1, and falls back to the package definition's `authorization()` (true unless the package passes false) when the config says nothing.
 
@@ -121,8 +121,8 @@ Given the file's path, it evaluates the file under a local and a non-local `APP_
 | `Testing\McpTools`, `Testing\Parity`, `Testing\Arch` | Test helpers: call a tool as a client does with its output schema checked, list Actions a surface cannot reach, and the architecture checks every package runs |
 | `Testing\ConfigShape` | `assertFollowsSuitePattern($key, $pathOrArray)` and `violations()`: the package's config follows the suite's shared sections and defaults |
 | `Testing\StructuredSchema` | `violations($tool->toArray()['outputSchema'], $structuredContent)` lists where a tool's output breaks its declared schema, including fields it doesn't declare. It judges the output's JSON form, as the client receives it (see [Keyed maps](#keyed-maps)) |
-| `Mcp\Requests\Request`, `Mcp\Tool`, `Mcp\Server` | The same pattern for MCP; servers and tools take the tools, instructions and descriptions other packages add through `Mcp\McpHooks` |
-| `Mcp\McpHooks` | What other packages add to every package's MCP server (see [Extension hooks](#extension-hooks)) |
+| `Mcp\Requests\Request`, `Mcp\Tool`, `Mcp\Server` | The same pattern for MCP; a server serves exactly the tools it declares, and takes the instructions and descriptions other packages set through `Mcp\McpHooks` |
+| `Mcp\McpHooks` | The text other packages may change on every package's MCP server (see [Extension hooks](#extension-hooks)) |
 | `Exceptions\PackageException` | Base for a package's rule-broken exceptions (409 JSON, MCP error text) |
 | `Policies\Policy` | `allowsOn()` defers a child model to its parent's policy, for any signed-in user or a guest; `allowsAbility()` asks the authorization contract |
 | `Support\Surface` | Which surface a call came through: `api` (a package's JSON API called with a Passport access token, or by a guest), `web` (the same API called by a browser Passport signed in with its `CreateFreshApiToken` cookie), `mcp`, `cli`, `code`, one a package or host names for its routes with `route()`, or one a caller enters around its own calls with `using()` (an agent runtime, say) |
@@ -240,20 +240,19 @@ Rule::exists(Tables::qualified('widgets'), 'id'); // "{connection}.{table}"
 
 ## Extension hooks
 
-A package can add to every other package from the outside, without any of them naming it: a route in each package's API, a tool on each package's MCP server, its own server instructions and tool descriptions. The package that does so requires Keystone (and nothing it extends) and fills these hooks from its provider's `boot()`:
+A package can add to every other package from the outside, without any of them naming it: a route in each package's API, its own server instructions and tool descriptions. A package's MCP server serves exactly the tools it declares: no hook adds a tool to another package's server. A sibling package that offers a tool for every package ships it as a class, and each package that wants it declares it in its own `TOOLS`. The package that does so requires Keystone (and nothing it extends) and fills these hooks from its provider's `boot()`:
 
 - `PackageRegistry::each($callback)` calls `$callback(Package $package)` for every package already registered, in registration order, then once for each package registered later under a new key. Callbacks run in the order they were added. Registering a package again under an existing key replaces it without calling them again.
 - `Package::routePrefix()` (`routes.prefix`, else the key; `''` mounts at the root), `Package::routeMiddleware()` (`routes.middleware` when it is a list of strings, else `api`, `auth:api`) and `Package::tools()` (the class strings in the package server's `TOOLS`, else `[]`) describe a package to code outside it.
 - `loadApiRoutesFrom($routes, $package)` on `Support\ServiceProvider` loads routes into another package's API group: its `routePrefix()`, its `routeMiddleware()` and its `{key}.` name prefix. Nothing loads while that package's `routes.enabled` is off or routes are cached, and a package registered after routes are loaded or cached gets none from that call. Without `$package` it loads into the provider's own package, as before.
-- `Mcp\McpHooks`, one shared instance:
-  - `tools(fn (Package $package): iterable)` adds tools, as class strings or `Tool` instances, to every package's server: inside its `ToolSearch` group when it has one, else next to its declared tools.
+- `Mcp\McpHooks`, one shared instance, which changes text, never capabilities:
   - `instructions(fn (Package $package): ?string)`: the first non-null answer, in registration order, replaces the server's declared instructions.
   - `description(fn (Tool $tool, Package $package): ?string)`: the first non-null answer, in registration order, replaces a Keystone `Mcp\Tool`'s declared description.
-  - A server or tool no registered package owns never asks the callbacks. A callback that throws is reported, and the server serves its declared tools, instructions or description.
+  - A server or tool no registered package owns never asks the callbacks. A callback that throws is reported, and the server serves its declared instructions or description.
 - `Surface::entered()` is the innermost surface entered with `enter()` or `using()`, or null when none is (a surface that only comes from the route name, the console or the `code` fallback is not entered). An MCP request runs as `Surface::entered() ?? 'mcp'`, so a caller running package tools in process, such as an agent runtime, records its own surface.
-- `McpTools::call($server, $tool)` takes a tool instance as well as a class string, on plain and tool search servers alike, so a test can call a tool a hook adds.
+- `McpTools::call($server, $tool)` takes a tool instance as well as a class string, on plain and tool search servers alike, so a test can call a tool its server declares as an instance.
 
-One provider adds `GET {prefix}/reports` and a report tool to every package:
+One provider adds `GET {prefix}/reports` to every package and publishes its own instructions for their servers:
 
 ```php
 use Illuminate\Support\Facades\Route;
@@ -274,24 +273,25 @@ final class ReportsServiceProvider extends ServiceProvider
             $package,
         ));
 
-        // a report tool on every package's MCP server
-        $this->app->make(McpHooks::class)->tools(
-            fn (Package $package): array => $package->server !== null ? [new PackageReportTool($package->key)] : [],
+        // published instructions for every package's MCP server
+        $this->app->make(McpHooks::class)->instructions(
+            fn (Package $package): ?string => config("reports.instructions.{$package->key}"),
         );
     }
 }
 ```
 
-A package test calls the added tool like any other:
+A package that wants a sibling's tool declares it on its own server, and its tests call it like any other:
 
 ```php
-McpTools::call(ShowroomServer::class, new PackageReportTool('showroom'))->assertOk();
+public const array TOOLS = [ListProductsTool::class, ShowroomReportTool::class];
+
+McpTools::call(ShowroomServer::class, ShowroomReportTool::class)->assertOk();
 ```
 
 Keep in mind:
 
-- A hook tool whose name is already on the server is skipped and reported: declared tools win, then hook tools in registration order. Avoid duplicate tool names; give hook tools names no package declares.
-- Callbacks run on every request: tools and instructions once per MCP request, descriptions on every `tools/list`, once per tool. Nothing is memoized, so keep them cheap; a callback that queries the database costs a query per call.
+- Callbacks run on every request: instructions once per MCP request, descriptions on every `tools/list`, once per tool. Nothing is memoized, so keep them cheap; a callback that queries the database costs a query per call.
 - A description callback must not call `$tool->description()`: that asks the callbacks again and recurses. Use `$tool->name()`.
 - Pair every `enter()` with `leave()`, and prefer `using()`, which leaves even when its callback throws. A surface left entered in a long-lived process stamps every later MCP request with it.
 - `each()` callbacks capture the package key, as above, and resolve the `Package` through `PackageRegistry` when they need it later, rather than holding the instance: a package replaced under the same key does not reach them again.

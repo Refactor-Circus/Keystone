@@ -2,7 +2,17 @@
 
 ## [Unreleased](https://github.com/Refactor-Circus/Keystone/compare/v3.0.3...HEAD)
 
+To be released as v4.0.0, a major release: packages own their MCP tools. See [UPGRADE.md](UPGRADE.md).
+
+### Breaking
+
+- `Mcp\McpHooks::tools()` and `Mcp\McpHooks::toolsFor()` are removed, with no replacement: no package can add tools to another package's MCP server. `Mcp\Server::createContext()` no longer merges hook tools in (or reports hook tool name clashes); a server serves exactly the tools it declares. A sibling's tool reaches a server only when the package that owns it declares it. The `instructions()` and `description()` hooks are unchanged.
+
 ### Changed
+
+- `Auth\Authorizer`, `Package::authorizes()`, `Package::authorization()` and the README's "Authorization switch" say plainly that turning authorization off does not make a surface safe for guests: `Authorizer::authenticated()` is then true for anyone, guests included, and the route middleware is the only authentication. Behaviour is unchanged.
+- `Testing\McpTools` no longer describes calling tools other packages add; it still takes a tool instance.
+- The test base calls `Http::preventStrayRequests()`.
 
 - Require `laravel/mcp` `^1.3`, up from its earlier minimum: past both fixed advisories (the OAuth redirect, fixed in 1.0.1, and the client redirect SSRF, fixed in 1.2.1).
 

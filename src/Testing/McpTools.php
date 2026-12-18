@@ -27,8 +27,8 @@ use RefactorCircus\Keystone\Mcp\Server;
  *
  *     McpTools::call(ShowroomServer::class, ListProductsTool::class, ['per_page' => 5])->assertOk();
  *
- * The tool may be given as an instance, such as one another package adds
- * through `McpHooks`; the server answers with the tool it holds by that name.
+ * The tool may be given as an instance, such as one the server declares as
+ * an instance; the server answers with the tool it holds by that name.
  */
 final class McpTools
 {

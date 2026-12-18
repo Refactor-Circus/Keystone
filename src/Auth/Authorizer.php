@@ -18,6 +18,11 @@ use RefactorCircus\Keystone\Packages\Package;
  * through the Gate, so the policies in its `policies` key apply. With it off,
  * the route middleware is the only check, as suits an operator API or a
  * trusted server-to-server integration.
+ *
+ * Turning authorization off does not make a surface safe for guests: it
+ * skips the per-user checks, guests included. Authentication is the route
+ * middleware's job (`auth:api` on routes and web MCP), and a surface served
+ * without authentication middleware is open to anyone while it is off.
  */
 final class Authorizer
 {
@@ -37,7 +42,11 @@ final class Authorizer
     }
 
     /**
-     * Whether the caller may use the surface at all.
+     * Whether the caller may use the surface at all: a signed-in model while
+     * authorization is on; anyone, guests included, while it is off, since
+     * the route middleware has already authenticated the caller by its own
+     * means (a client-credentials token, for one, carries no user). It is not
+     * a guard against guests on a surface with no authentication middleware.
      */
     public function authenticated(?Authenticatable $user): bool
     {

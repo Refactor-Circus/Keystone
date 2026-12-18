@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace RefactorCircus\Keystone\Tests;
 
+use Illuminate\Support\Facades\Http;
 use Laravel\Mcp\Server\McpServiceProvider;
 use Orchestra\Testbench\TestCase as Orchestra;
 use RefactorCircus\Keystone\KeystoneServiceProvider;
@@ -11,6 +12,13 @@ use RefactorCircus\Keystone\Tests\Fixtures\Acme\AcmeServiceProvider;
 
 abstract class TestCase extends Orchestra
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Http::preventStrayRequests();
+    }
+
     /**
      * @return array<int, class-string>
      */
