@@ -68,6 +68,11 @@ final class Package
         return $this;
     }
 
+    /**
+     * The fallback for `authorizes()` when the config says nothing. Passing
+     * false does not make the package's surfaces safe for guests: it turns
+     * the ability checks off, and only the route middleware authenticates.
+     */
     public function authorization(bool $authorization = true): self
     {
         $this->authorization = $authorization;
@@ -80,8 +85,10 @@ final class Package
      * `authorization.enabled` config key, or a plain `authorization` bool
      * from a config published before v2.1. On when neither is set, unless
      * the package's definition turned the fallback off with
-     * `authorization(false)`. Off, any signed-in caller passes the package's
-     * ability checks; the route middleware still authenticates them.
+     * `authorization(false)`. Off, every caller passes the package's ability
+     * checks and `Authorizer::authenticated()`, guests included: the route
+     * middleware is the only authentication, so never turn it off on a
+     * surface served without authentication middleware.
      */
     public function authorizes(): bool
     {

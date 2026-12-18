@@ -20,9 +20,6 @@ use RefactorCircus\Keystone\Tests\Fixtures\Acme\Mcp\AcmeServer;
 use RefactorCircus\Keystone\Tests\Fixtures\Acme\Mcp\Tools\ProbeTool;
 use RefactorCircus\Keystone\Tests\Fixtures\Hooks\HooksServiceProvider;
 use RefactorCircus\Keystone\Tests\Fixtures\Hooks\Mcp\SearchServer;
-use RefactorCircus\Keystone\Tests\Fixtures\Hooks\Mcp\Tools\ClashingProbeTool;
-use RefactorCircus\Keystone\Tests\Fixtures\Hooks\Mcp\Tools\HookTool;
-use RefactorCircus\Keystone\Tests\Fixtures\Hooks\Mcp\Tools\InstanceHookTool;
 use RefactorCircus\Keystone\Tests\Fixtures\Hooks\Mcp\Tools\SearchableTool;
 use RefactorCircus\Keystone\Tests\Fixtures\Unowned\UnownedServer;
 
@@ -88,111 +85,53 @@ function declaredTools(McpServer $server): array
     return (fn (): array => $this->tools)->call($server);
 }
 
-describe('a plain server', function (): void {
-    it('offers a hook tool given by class name, and answers it', function (): void {
-        app(McpHooks::class)->tools(fn (Package $package): array => [HookTool::class]);
+describe('the tools a package server serves', function (): void {
+    it('are exactly the declared tools on a plain server, whatever hooks are registered', function (): void {
+        app(McpHooks::class)
+            ->instructions(fn (Package $package): ?string => 'Hooked instructions.')
+            ->description(fn (KeystoneTool $tool, Package $package): ?string => 'Hooked description.');
 
-        expect(listedToolNames(AcmeServer::class))->toBe(['probe-tool', 'hook-tool']);
+        $server = new AcmeServer(new FakeTransporter);
 
-        AcmeServer::tool(HookTool::class)->assertOk()->assertStructuredContent(['tool' => 'hook-tool']);
-        McpTools::call(AcmeServer::class, HookTool::class)->assertOk()->assertStructuredContent(['tool' => 'hook-tool']);
+        expect(listedToolNames(AcmeServer::class))->toBe(['probe-tool'])
+            ->and(contextToolNames($server))->toBe(['probe-tool'])
+            ->and(contextToolNames($server))->toBe(['probe-tool'])
+            ->and(declaredTools($server))->toBe(AcmeServer::TOOLS);
+
+        AcmeServer::tool(ProbeTool::class)->assertOk()->assertStructuredContent(['surface' => 'mcp', 'package' => 'acme']);
     });
 
-    it('offers a hook tool given as an instance, and answers it', function (): void {
-        $tool = new InstanceHookTool('built by the hook');
-        app(McpHooks::class)->tools(fn (Package $package): array => [$tool]);
+    it('are exactly the declared tools behind a tool-search server, whatever hooks are registered', function (): void {
+        app(McpHooks::class)
+            ->instructions(fn (Package $package): ?string => 'Hooked instructions.')
+            ->description(fn (KeystoneTool $tool, Package $package): ?string => 'Hooked description.');
 
-        expect(listedToolNames(AcmeServer::class))->toBe(['probe-tool', 'instance-hook-tool']);
+        $server = new SearchServer(new FakeTransporter);
 
-        AcmeServer::tool($tool)->assertOk()->assertStructuredContent(['answer' => 'built by the hook']);
-        McpTools::call(AcmeServer::class, $tool)->assertOk()->assertStructuredContent(['answer' => 'built by the hook']);
-    });
-
-    it('asks the hook with the package the server belongs to, so a hook for acme adds nothing elsewhere', function (): void {
-        $asked = [];
-
-        app(McpHooks::class)->tools(function (Package $package) use (&$asked): array {
-            $asked[] = $package->key;
-
-            return $package->key === 'acme' ? [HookTool::class] : [];
-        });
-
-        expect(listedToolNames(AcmeServer::class))->toContain('hook-tool')
-            ->and(searchedToolNames(SearchServer::class, ''))->toBe(['searchable-tool'])
-            ->and(listedToolNames(SearchServer::class))->not->toContain('hook-tool')
-            ->and(array_values(array_unique($asked)))->toBe(['acme', 'hooks']);
-    });
-});
-
-describe('a tool-search server', function (): void {
-    it('adds a hook tool given by class name inside the tool search group', function (): void {
-        app(McpHooks::class)->tools(fn (Package $package): array => [HookTool::class]);
-
-        expect(searchedToolNames(SearchServer::class, 'hook-tool'))->toContain('hook-tool')
-            ->and(listedToolNames(SearchServer::class))->toBe(['search_tools', 'execute_tools']);
-
-        McpTools::call(SearchServer::class, HookTool::class)->assertOk()->assertStructuredContent(['tool' => 'hook-tool']);
-    });
-
-    it('adds a hook tool given as an instance inside the tool search group', function (): void {
-        $tool = new InstanceHookTool('found by search');
-        app(McpHooks::class)->tools(fn (Package $package): array => [$tool]);
-
-        expect(searchedToolNames(SearchServer::class, 'instance-hook-tool'))->toContain('instance-hook-tool')
-            ->and(listedToolNames(SearchServer::class))->toBe(['search_tools', 'execute_tools']);
-
-        McpTools::call(SearchServer::class, $tool)->assertOk()->assertStructuredContent(['answer' => 'found by search']);
-    });
-
-    it('still serves its declared tools through tool search', function (): void {
-        app(McpHooks::class)->tools(fn (Package $package): array => [HookTool::class]);
-
-        expect(searchedToolNames(SearchServer::class, ''))->toBe(['searchable-tool', 'hook-tool']);
+        expect(listedToolNames(SearchServer::class))->toBe(['search_tools', 'execute_tools'])
+            ->and(searchedToolNames($server, ''))->toBe(['searchable-tool'])
+            ->and(searchedToolNames($server, ''))->toBe(['searchable-tool'])
+            ->and(declaredTools($server))->toBe([ToolSearch::class => SearchServer::TOOLS]);
 
         McpTools::call(SearchServer::class, SearchableTool::class)->assertOk()->assertStructuredContent(['tool' => 'searchable-tool']);
     });
 });
 
 describe('createContext()', function (): void {
-    it('gives a plain server the same tools every time and leaves its declared tools as they were', function (): void {
-        app(McpHooks::class)->tools(fn (Package $package): array => [HookTool::class, new InstanceHookTool]);
-
-        $server = new AcmeServer(new FakeTransporter);
-        $expected = ['probe-tool', 'hook-tool', 'instance-hook-tool'];
-
-        expect(contextToolNames($server))->toBe($expected)
-            ->and(contextToolNames($server))->toBe($expected)
-            ->and(declaredTools($server))->toBe(AcmeServer::TOOLS);
-    });
-
-    it('gives a tool-search server the same catalog every time and leaves its declared tools as they were', function (): void {
-        app(McpHooks::class)->tools(fn (Package $package): array => [HookTool::class, new InstanceHookTool]);
-
-        $server = new SearchServer(new FakeTransporter);
-        $declared = declaredTools($server);
-        $expected = ['searchable-tool', 'hook-tool', 'instance-hook-tool'];
-
-        expect(contextToolNames($server))->toBe(['search_tools', 'execute_tools'])
-            ->and(searchedToolNames($server, ''))->toBe($expected)
-            ->and(searchedToolNames($server, ''))->toBe($expected)
-            ->and(declaredTools($server))->toBe($declared)
-            ->and($declared)->toBe([ToolSearch::class => SearchServer::TOOLS]);
-    });
-
-    it('keeps the declared tools after a call during which a tools callback threw', function (): void {
-        Exceptions::fake();
-
-        app(McpHooks::class)->tools(fn (Package $package): array => throw new RuntimeException('The tools hook failed.'));
-
-        $server = new AcmeServer(new FakeTransporter);
-
-        expect(contextToolNames($server))->toBe(['probe-tool'])
-            ->and(declaredTools($server))->toBe(AcmeServer::TOOLS)
-            ->and(contextToolNames($server))->toBe(['probe-tool'])
-            ->and(declaredTools($server))->toBe(AcmeServer::TOOLS);
-    });
-
     it('yields exactly what laravel/mcp yields when no hook is registered', function (string $server): void {
+        $instance = new $server(new FakeTransporter);
+
+        $plain = (new ReflectionMethod(McpServer::class, 'createContext'))->invoke($instance);
+
+        expect($instance->createContext())->toEqual($plain);
+    })->with([
+        'plain' => [AcmeServer::class],
+        'tool search' => [SearchServer::class],
+    ]);
+
+    it('yields what laravel/mcp yields when every instructions hook answers null', function (string $server): void {
+        app(McpHooks::class)->instructions(fn (Package $package): ?string => null);
+
         $instance = new $server(new FakeTransporter);
 
         $plain = (new ReflectionMethod(McpServer::class, 'createContext'))->invoke($instance);
@@ -205,15 +144,10 @@ describe('createContext()', function (): void {
 });
 
 describe('a server no package owns', function (): void {
-    it('gets no hook tools, keeps its instructions and never asks the hooks', function (): void {
+    it('keeps its tools and instructions and never asks the hooks', function (): void {
         $calls = 0;
 
         app(McpHooks::class)
-            ->tools(function (Package $package) use (&$calls): array {
-                $calls++;
-
-                return [HookTool::class];
-            })
             ->instructions(function (Package $package) use (&$calls): ?string {
                 $calls++;
 
@@ -265,62 +199,7 @@ describe('the instructions hook', function (): void {
     });
 });
 
-describe('hook tool name clashes', function (): void {
-    it('skips and reports a hook tool named like a declared tool, and keeps serving', function (): void {
-        Exceptions::fake();
-
-        app(McpHooks::class)->tools(fn (Package $package): array => [ClashingProbeTool::class, HookTool::class]);
-
-        expect(listedToolNames(AcmeServer::class))->toBe(['probe-tool', 'hook-tool']);
-
-        AcmeServer::tool(ProbeTool::class)->assertOk()->assertStructuredContent(['surface' => 'mcp', 'package' => 'acme']);
-        AcmeServer::tool(HookTool::class)->assertOk()->assertStructuredContent(['tool' => 'hook-tool']);
-
-        Exceptions::assertReported(fn (InvalidArgumentException $exception): bool => str_contains($exception->getMessage(), '[probe-tool]'));
-    });
-
-    it('skips and reports a hook tool named like an earlier hook tool', function (): void {
-        Exceptions::fake();
-
-        app(McpHooks::class)
-            ->tools(fn (Package $package): array => [HookTool::class])
-            ->tools(fn (Package $package): array => [HookTool::class, new InstanceHookTool('kept')]);
-
-        expect(listedToolNames(AcmeServer::class))->toBe(['probe-tool', 'hook-tool', 'instance-hook-tool']);
-
-        Exceptions::assertReported(fn (InvalidArgumentException $exception): bool => str_contains($exception->getMessage(), '[hook-tool]'));
-    });
-
-    it('skips and reports a clash inside the tool search group instead of breaking the catalog', function (): void {
-        Exceptions::fake();
-
-        app(McpHooks::class)
-            ->tools(fn (Package $package): array => [HookTool::class])
-            ->tools(fn (Package $package): array => [HookTool::class]);
-
-        expect(searchedToolNames(SearchServer::class, ''))->toBe(['searchable-tool', 'hook-tool']);
-
-        McpTools::call(SearchServer::class, HookTool::class)->assertOk()->assertStructuredContent(['tool' => 'hook-tool']);
-
-        Exceptions::assertReported(fn (InvalidArgumentException $exception): bool => str_contains($exception->getMessage(), '[hook-tool]'));
-    });
-});
-
 describe('a throwing hook callback', function (): void {
-    it('is reported, and the server serves its declared tools', function (): void {
-        Exceptions::fake();
-
-        app(McpHooks::class)
-            ->tools(fn (Package $package): array => [HookTool::class])
-            ->tools(fn (Package $package): array => throw new RuntimeException('The tools hook failed.'));
-
-        expect(listedToolNames(AcmeServer::class))->toBe(['probe-tool']);
-
-        AcmeServer::tool(ProbeTool::class)->assertOk();
-
-        Exceptions::assertReported(fn (RuntimeException $exception): bool => $exception->getMessage() === 'The tools hook failed.');
-    });
-
     it('is reported, and the server serves its declared instructions', function (): void {
         Exceptions::fake();
 

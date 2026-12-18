@@ -1,5 +1,23 @@
 # Upgrade Guide
 
+## Upgrading to 4.0 from 3.x
+
+Keystone 4.0 removes cross-package tool injection: a package's MCP server serves exactly the tools it declares.
+
+| 3.x | 4.0 |
+| --- | --- |
+| `McpHooks::tools($callback)` adding a tool to every package's server | Removed. Ship the tool as a class; the package that owns the server declares it in its own `TOOLS`. |
+| `McpHooks::toolsFor($package)` reading the hooked tools | Removed. Read a package's tools with `Package::tools()` (its server's `TOOLS`). |
+| `McpHooks::instructions()`, `McpHooks::description()` | Unchanged. |
+
+### Steps
+
+1. Require `refactor-circus/keystone ^4.0`.
+2. A package that added tools through `McpHooks::tools()`: drop the call, and let the package that owns the server declare the tool (behind its own config flag, when it is optional) instead.
+3. A package that read `McpHooks::toolsFor()`: read `Package::tools()` instead; it now holds every tool the server serves.
+4. Tests that hooked a tool onto a server to call it: declare it on a fixture server, and call it with `McpTools::call()` as before.
+5. Check every package that turns authorization off: `authorization.enabled = false` does not make a surface safe for guests. Keep an authentication middleware such as `auth:api` on its routes and web MCP server.
+
 ## Upgrading to 3.0 from 2.x
 
 Keystone 3.0 keeps only generic helpers. Audit and history move to Keen v3, and the Cortex integration moves to Cortex v3; both reach every package through the extension hooks described in the README. Keen v3 and Cortex v3 move first; every other suite package stays on `^2.1` until it follows these steps.

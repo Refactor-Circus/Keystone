@@ -35,6 +35,23 @@ final class AbilityWidgetPolicy extends Policy
     }
 }
 
+describe('authenticated', function (): void {
+    it('lets in only a signed-in model while authorization is on', function (): void {
+        $authorizer = strictAuthorizer();
+
+        expect($authorizer->authenticated(authorizerUser(1)))->toBeTrue()
+            ->and($authorizer->authenticated(null))->toBeFalse()
+            ->and($authorizer->authenticated(new GenericUser(['id' => 1])))->toBeFalse();
+    });
+
+    it('lets in guests too while authorization is off, leaving authentication to the route middleware', function (): void {
+        $authorizer = strictAuthorizer(false);
+
+        expect($authorizer->authenticated(authorizerUser(1)))->toBeTrue()
+            ->and($authorizer->authenticated(null))->toBeTrue();
+    });
+});
+
 describe('allows', function (): void {
     it('allows every ability while authorization is off, without asking the contract', function (): void {
         FakePermissions::install();

@@ -8,25 +8,26 @@ use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
 use Laravel\Mcp\Server\Attributes\Description;
-use Laravel\Mcp\Server\Attributes\Name;
 use RefactorCircus\Keystone\Mcp\Tool;
 
 /**
- * A hook tool named like Acme's declared ProbeTool, so adding it clashes.
+ * A tool built with its answer, which its output schema says is a string, so
+ * a test can make it answer outside its schema.
  */
-#[Name('probe-tool')]
-#[Description('A hook tool that clashes with a declared tool.')]
-final class ClashingProbeTool extends Tool
+#[Description('Answers the value it was built with.')]
+final class AnswerTool extends Tool
 {
+    public function __construct(private readonly string|int $answer = 'default') {}
+
     public function handle(): ResponseFactory
     {
-        return Response::structured(['clash' => true]);
+        return Response::structured(['answer' => $this->answer]);
     }
 
     public function outputSchema(JsonSchema $schema): array
     {
         return [
-            'clash' => $schema->boolean()->required(),
+            'answer' => $schema->string()->required(),
         ];
     }
 }
