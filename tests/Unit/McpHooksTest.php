@@ -7,17 +7,15 @@ use RefactorCircus\Keystone\Mcp\Tool;
 use RefactorCircus\Keystone\Packages\Package;
 use RefactorCircus\Keystone\Packages\PackageRegistry;
 use RefactorCircus\Keystone\Tests\Fixtures\Acme\Mcp\Tools\ProbeTool;
-use RefactorCircus\Keystone\Tests\Fixtures\Hooks\Mcp\Tools\HookTool;
-use RefactorCircus\Keystone\Tests\Fixtures\Hooks\Mcp\Tools\InstanceHookTool;
 
-it('is a final class with exactly the hook methods public', function (): void {
+it('is a final class with only the text hooks public, and no tools hook', function (): void {
     $class = new ReflectionClass(McpHooks::class);
 
     $methods = array_map(fn (ReflectionMethod $method): string => $method->name, $class->getMethods(ReflectionMethod::IS_PUBLIC));
     sort($methods);
 
     expect($class->isFinal())->toBeTrue()
-        ->and($methods)->toBe(['description', 'descriptionFor', 'instructions', 'instructionsFor', 'tools', 'toolsFor'])
+        ->and($methods)->toBe(['description', 'descriptionFor', 'instructions', 'instructionsFor'])
         ->and($class->getProperties(ReflectionProperty::IS_PUBLIC))->toBe([]);
 });
 
@@ -28,33 +26,8 @@ it('is resolved as one shared instance', function (): void {
 it('returns itself from every registration, for chaining', function (): void {
     $hooks = new McpHooks;
 
-    expect($hooks->tools(fn (Package $package): array => []))->toBe($hooks)
-        ->and($hooks->instructions(fn (Package $package): ?string => null))->toBe($hooks)
+    expect($hooks->instructions(fn (Package $package): ?string => null))->toBe($hooks)
         ->and($hooks->description(fn (Tool $tool, Package $package): ?string => null))->toBe($hooks);
-});
-
-it('concatenates every tools callback in registration order', function (): void {
-    $package = app(PackageRegistry::class)->get('acme');
-    $instance = new InstanceHookTool('answer');
-    $seen = [];
-
-    $hooks = (new McpHooks)
-        ->tools(function (Package $package) use (&$seen): array {
-            $seen[] = $package->key;
-
-            return [HookTool::class];
-        })
-        ->tools(fn (Package $package): array => [])
-        ->tools(function (Package $package) use ($instance): Generator {
-            yield $instance;
-        });
-
-    expect($hooks->toolsFor($package))->toBe([HookTool::class, $instance])
-        ->and($seen)->toBe(['acme']);
-});
-
-it('has no tools when no callback is registered', function (): void {
-    expect((new McpHooks)->toolsFor(app(PackageRegistry::class)->get('acme')))->toBe([]);
 });
 
 it('answers the first non-null instructions in registration order', function (): void {

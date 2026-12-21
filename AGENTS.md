@@ -12,7 +12,7 @@ This repository is a Laravel package. Keep the package focused, idiomatic, and e
 
 ## Role in the suite
 
-- Keystone is the headless runtime every Refactor Circus package requires, and it holds generic helpers only: base classes, contracts, the package registry and the extension hooks (`McpHooks`, `PackageRegistry::each()`, `loadApiRoutesFrom()` for another package, `Surface::entered()`).
+- Keystone is the headless runtime every Refactor Circus package requires, and it holds generic helpers only: base classes, contracts, the package registry and the extension hooks (`McpHooks` for server instructions and tool descriptions, `PackageRegistry::each()`, `loadApiRoutesFrom()` for another package, `Surface::entered()`). A package's MCP server serves exactly the tools it declares; no hook adds tools to it.
 - Keystone names no suite package: no class, string or doc comment refers to one, and it has no integration code for any of them: packages require the siblings they integrate with, and a package that adds to every package does it from the outside, through the extension hooks.
 - It ships no routes file, views, config or migrations. Behaviour a package opts into (MCP servers, policies) is a helper on `PackageServiceProvider`.
 - Base classes find their package by namespace through `PackageRegistry`; never hard-code a package key.

@@ -3,8 +3,6 @@
 declare(strict_types=1);
 
 use PHPUnit\Framework\AssertionFailedError;
-use RefactorCircus\Keystone\Mcp\McpHooks;
-use RefactorCircus\Keystone\Packages\Package;
 use RefactorCircus\Keystone\Testing\Arch;
 use RefactorCircus\Keystone\Testing\McpTools;
 use RefactorCircus\Keystone\Testing\Parity;
@@ -12,9 +10,12 @@ use RefactorCircus\Keystone\Tests\Fixtures\Acme\Domains\Widget\Models\WidgetMode
 use RefactorCircus\Keystone\Tests\Fixtures\Acme\Mcp\AcmeServer;
 use RefactorCircus\Keystone\Tests\Fixtures\Acme\Mcp\Tools\ProbeTool;
 use RefactorCircus\Keystone\Tests\Fixtures\Hooks\HooksServiceProvider;
+use RefactorCircus\Keystone\Tests\Fixtures\Hooks\Mcp\PlainToolsServer;
 use RefactorCircus\Keystone\Tests\Fixtures\Hooks\Mcp\SearchServer;
-use RefactorCircus\Keystone\Tests\Fixtures\Hooks\Mcp\Tools\InstanceHookTool;
+use RefactorCircus\Keystone\Tests\Fixtures\Hooks\Mcp\Tools\AnswerTool;
+use RefactorCircus\Keystone\Tests\Fixtures\Hooks\Mcp\Tools\MapTool;
 use RefactorCircus\Keystone\Tests\Fixtures\Hooks\Mcp\Tools\SearchableTool;
+use RefactorCircus\Keystone\Tests\Fixtures\Hooks\Mcp\ToolSearchServer;
 
 /**
  * A scratch directory of PHP files, by name => contents.
@@ -54,12 +55,53 @@ it('calls a tool given as an instance on a tool-search server, still checking it
         ->assertOk()
         ->assertStructuredContent(['tool' => 'searchable-tool']);
 
-    $outside = new InstanceHookTool(42);
-    app(McpHooks::class)->tools(fn (Package $package): array => [$outside]);
+    $outside = new AnswerTool(42);
+    app()->instance(AnswerTool::class, $outside);
+    app()->instance(MapTool::class, new MapTool(['labels' => [], 'tags' => []]));
 
-    expect(fn () => McpTools::call(SearchServer::class, $outside))->toThrow(AssertionFailedError::class, 'answered outside its outputSchema()');
+    expect(fn () => McpTools::call(ToolSearchServer::class, $outside))->toThrow(AssertionFailedError::class, 'answered outside its outputSchema()');
 
-    McpTools::call(SearchServer::class, $outside, checkSchema: false)->assertOk();
+    McpTools::call(ToolSearchServer::class, $outside, checkSchema: false)->assertOk();
+});
+
+/**
+ * A MapTool answering the given content, bound in the container so both
+ * fixture servers that declare it hold this instance.
+ *
+ * @param  array<array-key, mixed>  $answer
+ */
+function declaredMapTool(array $answer): MapTool
+{
+    $tool = new MapTool($answer);
+    app()->instance(MapTool::class, $tool);
+
+    return $tool;
+}
+
+it('accepts a tool answering JSON objects, empty ones included, on a plain and a tool-search server', function (array $answer, string $text): void {
+    $tool = declaredMapTool($answer);
+
+    McpTools::call(PlainToolsServer::class, $tool)->assertOk()->assertSee($text);
+    McpTools::call(ToolSearchServer::class, $tool)->assertOk()->assertSee($text);
+})->with([
+    'an empty map' => [['labels' => (object) [], 'tags' => []], '{"labels":{},"tags":[]}'],
+    'a filled map' => [['labels' => (object) ['region' => 'State'], 'tags' => ['a']], '{"labels":{"region":"State"},"tags":["a"]}'],
+]);
+
+it('fails a tool whose output breaks its schema on either server, objects and lists kept apart', function (array $answer, string $violation): void {
+    $tool = declaredMapTool($answer);
+
+    expect(fn () => McpTools::call(PlainToolsServer::class, $tool))->toThrow(AssertionFailedError::class, $violation)
+        ->and(fn () => McpTools::call(ToolSearchServer::class, $tool))->toThrow(AssertionFailedError::class, $violation);
+})->with([
+    'an object for a list' => [['labels' => (object) [], 'tags' => (object) []], '$.tags: expected array, got object'],
+    'a list for an object' => [['labels' => ['a'], 'tags' => []], '$.labels: expected object, got array'],
+]);
+
+it('fails a tool whose structured content is not a JSON object', function (): void {
+    $tool = declaredMapTool(['a', 'b']);
+
+    expect(fn () => McpTools::call(PlainToolsServer::class, $tool))->toThrow(AssertionFailedError::class, 'structuredContent must be a JSON object');
 });
 
 it('lists the actions a surface cannot reach, less the deliberate exceptions', function (): void {

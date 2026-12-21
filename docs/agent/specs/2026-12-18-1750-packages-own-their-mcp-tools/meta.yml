@@ -1,0 +1,8 @@
+id: 2026-12-18-1750-packages-own-their-mcp-tools
+title: 'Packages own their MCP tools'
+status: done
+created: '2026-12-18 17:50'
+standards:
+  refactor-circus/standards:
+    version: dev-main
+    reference: d295e8d37ff0

@@ -20,13 +20,15 @@ use RefactorCircus\Keystone\Mcp\Server;
  *
  * The single result is lifted back to the top level, so the usual
  * TestResponse assertions apply to the tool that ran. A structured answer is
- * checked against the tool's output schema - a missing schema or a field it
- * does not declare fails the test - unless `$checkSchema` is false.
+ * checked against the tool's output schema as the client receives it (its
+ * JSON form, so `(object) $map` answers `{}` and passes an `object` field) -
+ * a missing schema, a field it does not declare, or a top level that is not
+ * a JSON object fails the test - unless `$checkSchema` is false.
  *
  *     McpTools::call(ShowroomServer::class, ListProductsTool::class, ['per_page' => 5])->assertOk();
  *
- * The tool may be given as an instance, such as one another package adds
- * through `McpHooks`; the server answers with the tool it holds by that name.
+ * The tool may be given as an instance, such as one the server declares as
+ * an instance; the server answers with the tool it holds by that name.
  */
 final class McpTools
 {
@@ -47,7 +49,7 @@ final class McpTools
         // A server without tool search answers its tools directly.
         if (! $execute instanceof ExecuteTools) {
             $response = $server::tool($tool, $arguments);
-            /** @var array{result?: array{structuredContent?: array<string, mixed>, isError?: bool}} $payload */
+            /** @var array{result?: array{structuredContent?: mixed, isError?: bool}} $payload */
             $payload = (fn (): array => $this->response->toArray())->call($response);
             $result = $payload['result'] ?? [];
 
@@ -63,20 +65,21 @@ final class McpTools
         ]));
 
         $first = $envelope[0] ?? null;
+        $json = (string) $first?->content();
 
         /** @var array<string, mixed> $decoded */
-        $decoded = json_decode(
-            (string) $first?->content(),
-            true,
-            512,
-            JSON_THROW_ON_ERROR,
-        );
+        $decoded = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
 
         /** @var array<string, mixed> $result */
         $result = $decoded['results'][0] ?? [];
 
+        // Decoded again with objects kept, so `{}` is not flattened to `[]`.
+        /** @var object{results?: array<int, object{structuredContent?: mixed}>} $wire */
+        $wire = json_decode($json, false, 512, JSON_THROW_ON_ERROR);
+        $structured = $wire->results[0]->structuredContent ?? null;
+
         if ($checkSchema && isset($result['structuredContent']) && ($result['isError'] ?? false) !== true) {
-            self::assertMatchesSchema($primitive, (array) $result['structuredContent']);
+            self::assertMatchesSchema($primitive, $structured);
         }
 
         /** @var array<int, array<string, mixed>> $content */
@@ -85,7 +88,7 @@ final class McpTools
         // Since laravel/mcp 1.0.2, execute_tools leaves out the JSON text copy of
         // structured content that a direct tools/call carries, so put it back.
         if (isset($result['structuredContent'])) {
-            $mirror = json_encode($result['structuredContent'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            $mirror = json_encode($structured, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
             if (! in_array($mirror, array_column($content, 'text'), true)) {
                 $content[] = ['type' => 'text', 'text' => $mirror];
@@ -100,14 +103,20 @@ final class McpTools
     }
 
     /**
-     * @param  array<string, mixed>  $content
+     * The content is judged as the client receives it: its JSON form, which
+     * the MCP tools spec requires to be an object.
      */
-    private static function assertMatchesSchema(Tool $tool, array $content): void
+    private static function assertMatchesSchema(Tool $tool, mixed $content): void
     {
         /** @var array<string, mixed> $schema */
         $schema = $tool->toArray()['outputSchema'] ?? [];
 
         Assert::assertNotSame([], $schema, $tool->name().' answers with structured content but declares no outputSchema().');
-        Assert::assertSame([], StructuredSchema::violations($schema, $content), $tool->name().' answered outside its outputSchema().');
+
+        $notAnObject = StructuredSchema::violations(['type' => 'object'], $content);
+        Assert::assertSame([], $notAnObject, $tool->name().' answered structured content that is not a JSON object: structuredContent must be a JSON object.');
+
+        $violations = StructuredSchema::violations($schema, $content);
+        Assert::assertSame([], $violations, $tool->name().' answered outside its outputSchema(): '.implode('; ', $violations));
     }
 }

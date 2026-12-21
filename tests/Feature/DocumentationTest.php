@@ -94,7 +94,6 @@ it('documents every extension hook in the readme', function (string $hook): void
     expect(markdownSection(packageFile('README.md'), '## Extension hooks'))->toContain($hook);
 })->with([
     'McpHooks',
-    'tools(',
     'instructions(',
     'description(',
     'Surface::entered',
@@ -106,19 +105,52 @@ it('documents every extension hook in the readme', function (string $hook): void
     'McpTools::call',
 ]);
 
-it('shows one example adding a route and an MCP tool to every package', function (): void {
+it('shows one example adding a route and server instructions to every package', function (): void {
     $hooks = markdownSection(packageFile('README.md'), '## Extension hooks');
 
     expect($hooks)
         ->toContain('$packages->each(fn (Package $package) => $this->loadApiRoutesFrom(')
         ->toContain("Route::get('reports', ReportController::class)")
-        ->toContain('$this->app->make(McpHooks::class)->tools(');
+        ->toContain('$this->app->make(McpHooks::class)->instructions(');
 });
+
+it('says a server serves exactly the tools it declares, and has no tools hook', function (): void {
+    $hooks = markdownSection(packageFile('README.md'), '## Extension hooks');
+
+    expect($hooks)
+        ->toContain('A package\'s MCP server serves exactly the tools it declares')
+        ->not->toContain('->tools(')
+        ->not->toContain('hook tool')
+        ->and(packageFile('AGENTS.md'))->not->toContain('tools hook');
+});
+
+it('warns that turning authorization off does not make a surface safe for guests', function (): void {
+    expect(markdownSection(packageFile('README.md'), '### Authorization switch'))
+        ->toContain('does not make a surface safe for guests')
+        ->toContain('the route middleware is the only authentication');
+});
+
+it('records the removed tools hook as breaking for v4.0.0', function (string $removal): void {
+    $unreleased = markdownSection(packageFile('CHANGELOG.md'), '## [Unreleased](https://github.com/Refactor-Circus/Keystone/compare/v3.0.3...HEAD)');
+
+    expect($unreleased)->toContain('v4.0.0')
+        ->and(markdownSection($unreleased, '### Breaking'))->toContain($removal);
+})->with([
+    'McpHooks::tools()',
+    'McpHooks::toolsFor()',
+]);
+
+it('tells packages how to upgrade to 4.0', function (string $step): void {
+    expect(markdownSection(packageFile('UPGRADE.md'), '## Upgrading to 4.0 from 3.x'))->toContain($step);
+})->with([
+    'tools hook' => ['`McpHooks::tools()`'],
+    'owner declares' => ['the package that owns the server declares'],
+    'reader' => ['`Package::tools()`'],
+]);
 
 it('warns about the extension hooks pitfalls in the readme', function (string $warning): void {
     expect(markdownSection(packageFile('README.md'), '## Extension hooks'))->toContain($warning);
 })->with([
-    'duplicate tool names' => ['A hook tool whose name is already on the server is skipped and reported'],
     'description recursion' => ['must not call `$tool->description()`'],
     'per-request cost' => ['Callbacks run on every request'],
     'description cost' => ['every `tools/list`, once per tool'],
@@ -305,11 +337,11 @@ it('records the authorization contract as added in the v2.0.0 release notes', fu
         ->toContain('FakeRoles');
 });
 
-it('aliases the main branch to 3.0.x-dev', function (): void {
+it('aliases the main branch to 4.0.x-dev', function (): void {
     /** @var array{extra: array{branch-alias: array{dev-main: string}}} $composer */
     $composer = json_decode(packageFile('composer.json'), true, flags: JSON_THROW_ON_ERROR);
 
-    expect($composer['extra']['branch-alias']['dev-main'])->toBe('3.0.x-dev');
+    expect($composer['extra']['branch-alias']['dev-main'])->toBe('4.0.x-dev');
 });
 
 it('documents the shared config pattern and its helpers for v2.1.0', function (): void {

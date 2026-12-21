@@ -30,7 +30,8 @@ abstract class JsonResource extends BaseJsonResource
      * The fields `toArray()` returns, as JSON Schema types, so a tool can
      * declare its output: mark fields that are always present `required()`,
      * and those that can be null `nullable()`. Nested resources describe
-     * theirs with their own `schema()`.
+     * theirs with their own `schema()`. A keyed map is an `object()`; emit
+     * one that may be empty as `(object) $map` so it answers `{}`, not `[]`.
      *
      * @return array<string, Type>
      */
