@@ -1,8 +1,27 @@
 # Changelog
 
-## [Unreleased](https://github.com/Refactor-Circus/Keystone/compare/v3.0.3...HEAD)
+## [Unreleased](https://github.com/Refactor-Circus/Keystone/compare/v4.0.0...HEAD)
 
 To be released as v4.0.0, a major release: packages own their MCP tools. See [UPGRADE.md](UPGRADE.md).
+
+### Breaking
+
+- `Mcp\McpHooks::tools()` and `Mcp\McpHooks::toolsFor()` are removed, with no replacement: no package can add tools to another package's MCP server. `Mcp\Server::createContext()` no longer merges hook tools in (or reports hook tool name clashes); a server serves exactly the tools it declares. A sibling's tool reaches a server only when the package that owns it declares it. The `instructions()` and `description()` hooks are unchanged.
+
+### Changed
+
+- `Auth\Authorizer`, `Package::authorizes()`, `Package::authorization()` and the README's "Authorization switch" say plainly that turning authorization off does not make a surface safe for guests: `Authorizer::authenticated()` is then true for anyone, guests included, and the route middleware is the only authentication. Behaviour is unchanged.
+- `Testing\McpTools` no longer describes calling tools other packages add; it still takes a tool instance.
+- The test base calls `Http::preventStrayRequests()`.
+- `dev-main` is now aliased to `4.0.x-dev`, so the suite's `^4.0` constraints resolve `main`.
+
+### Fixed
+
+- `Testing\StructuredSchema` and `Testing\McpTools::call()` judge a tool's structured content as the client receives it (its JSON form), so a keyed map emitted as `(object) $map`, `stdClass`, `ArrayObject` or a `JsonSerializable` - empty (`{}`) or not - matches an `object` field instead of failing with "expected object, got stdClass". Lists still match `array`, and a JSON object where a list is declared now fails, on the tool-search path too, which used to flatten `{}` to `[]` (in the check and in the JSON text it adds back). An empty PHP array still passes as an object. Messages name a JSON object `object`, and a schema failure lists its violations. `McpTools::call()` also fails a tool whose structured content is not a JSON object, as the MCP tools spec requires. See "Keyed maps" in the README.
+
+## [v4.0.0](https://github.com/Refactor-Circus/Keystone/compare/v3.0.3...v4.0.0) - 2026-12-21
+
+Released as v4.0.0, a major release: packages own their MCP tools. See [UPGRADE.md](UPGRADE.md).
 
 ### Breaking
 
