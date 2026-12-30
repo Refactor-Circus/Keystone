@@ -11,6 +11,7 @@ use RefactorCircus\Keystone\Authorization\Contracts\Roles;
 use RefactorCircus\Keystone\Authorization\GatePermissions;
 use RefactorCircus\Keystone\Authorization\NullRoles;
 use RefactorCircus\Keystone\Database\DatabaseGuard;
+use RefactorCircus\Keystone\Mail\MailerDelivery;
 use RefactorCircus\Keystone\Mcp\McpHooks;
 use RefactorCircus\Keystone\Packages\PackageRegistry;
 use RefactorCircus\Keystone\Support\Surface;
@@ -23,8 +24,8 @@ use RefactorCircus\Keystone\Support\Surface;
  * extend every package's server. For authorization it holds the ability
  * registry, Gate-backed permissions and a null role store until a role store
  * binds its own with `singleton()` or `scoped()`, which wins in either
- * provider order. The database guard does nothing until the host calls its
- * `enforce()`.
+ * provider order. The database guard and the mailer delivery rule do nothing
+ * until the host calls their `enforce()`.
  */
 class KeystoneServiceProvider extends ServiceProvider
 {
@@ -37,5 +38,6 @@ class KeystoneServiceProvider extends ServiceProvider
         $this->app->singletonIf(Permissions::class, GatePermissions::class);
         $this->app->singletonIf(Roles::class, NullRoles::class);
         $this->app->singletonIf(DatabaseGuard::class);
+        $this->app->singletonIf(MailerDelivery::class);
     }
 }

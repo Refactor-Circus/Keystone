@@ -126,6 +126,7 @@ Given the file's path, it evaluates the file under a local and a non-local `APP_
 | `Exceptions\PackageException` | Base for a package's rule-broken exceptions (409 JSON, MCP error text) |
 | `Policies\Policy` | `allowsOn()` defers a child model to its parent's policy, for any signed-in user or a guest; `allowsAbility()` asks the authorization contract |
 | `Database\DatabaseGuard` | Keeps a developer's machine and the tests from changing a shared database. Opt-in (see [Safety checks](#safety-checks)) |
+| `Mail\MailerDelivery` | Whether a mailer sends what it is given, and an opt-in rule that refuses the ones that do not (see [Mail that is not sent](#mail-that-is-not-sent)) |
 | `Support\Surface` | Which surface a call came through: `api` (a package's JSON API called with a Passport access token, or by a guest), `web` (the same API called by a browser Passport signed in with its `CreateFreshApiToken` cookie), `mcp`, `cli`, `code`, one a package or host names for its routes with `route()`, or one a caller enters around its own calls with `using()` (an agent runtime, say) |
 
 ### Keyed maps
@@ -379,14 +380,16 @@ A global grant or role applies in every scope, one in a scope applies in its chi
 
 ## Safety checks
 
-Keystone ships a check for the host. It does nothing until the host turns it on, from a service provider:
+Keystone ships two checks for the host. Neither does anything until the host turns it on, from a service provider:
 
 ```php
 use RefactorCircus\Keystone\Database\DatabaseGuard;
+use RefactorCircus\Keystone\Mail\MailerDelivery;
 
 public function register(): void
 {
     $this->app->make(DatabaseGuard::class)->allowHosts(['mysql'])->enforce();
+    $this->app->make(MailerDelivery::class)->enforce();
 }
 ```
 
@@ -403,6 +406,10 @@ In `local` and `testing`, `DatabaseGuard` calls a connection **shared** when a h
 `isShared($connection)` answers for a connection name or its configuration. The guard sits on Laravel's connectors for those four drivers, so a driver added with `DB::extend()` is not covered. A PostgreSQL pooler in transaction mode does not keep session settings; point a local connection at the server itself.
 
 The read-only session stops mistakes, not intent: a session can set itself writable again. Give people a read-only database user where it matters.
+
+### Mail that is not sent
+
+The `log` and `array` transports keep a message and report it sent, and so does a `failover` or `roundrobin` mailer that hands to one, as Laravel's stock `failover` does. `MailerDelivery::enforce()` makes sending through any of them throw `UndeliverableMailerException` in `production`, or in the environments passed to it. `delivers($mailer)` and `firstNonDelivering($mailer)` answer for a mailer at any time.
 
 ## Testing
 
