@@ -30,9 +30,7 @@
         "pestphp/pest": "^5.3.4",
         "pestphp/pest-plugin-laravel": "^5.0.1",
         "pestphp/pest-plugin-type-coverage": "^5.0.3",
-        "phpstan/extension-installer": "^1.4.3",
-        "refactor-circus/ringside": "dev-main",
-        "refactor-circus/standards": "dev-main"
+        "phpstan/extension-installer": "^1.4.3"
     },
     "autoload": {
         "psr-4": {
@@ -112,8 +110,7 @@
         "sort-packages": true,
         "allow-plugins": {
             "pestphp/pest-plugin": true,
-            "phpstan/extension-installer": true,
-            "refactor-circus/ringside": true
+            "phpstan/extension-installer": true
         }
     },
     "minimum-stability": "stable",
@@ -121,14 +118,5 @@
     "suggest": {
         "laravel/mcp": "Required for the MCP request, tool and server base classes (^1.3)."
     },
-    "repositories": [
-        {
-            "type": "vcs",
-            "url": "https://github.com/Refactor-Circus/Ringside.git"
-        },
-        {
-            "type": "vcs",
-            "url": "https://github.com/Refactor-Circus/Standards.git"
-        }
-    ]
+    "repositories": []
 }

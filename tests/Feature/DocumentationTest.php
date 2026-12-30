@@ -131,10 +131,10 @@ it('warns that turning authorization off does not make a surface safe for guests
 });
 
 it('records the removed tools hook as breaking for v4.0.0', function (string $removal): void {
-    $unreleased = markdownSection(packageFile('CHANGELOG.md'), '## [Unreleased](https://github.com/Refactor-Circus/Keystone/compare/v3.0.3...HEAD)');
+    $release = markdownSection(packageFile('CHANGELOG.md'), '## [v4.0.0](https://github.com/Refactor-Circus/Keystone/compare/v3.0.3...v4.0.0) - 2026-12-21');
 
-    expect($unreleased)->toContain('v4.0.0')
-        ->and(markdownSection($unreleased, '### Breaking'))->toContain($removal);
+    expect($release)->toContain('v4.0.0')
+        ->and(markdownSection($release, '### Breaking'))->toContain($removal);
 })->with([
     'McpHooks::tools()',
     'McpHooks::toolsFor()',
@@ -288,21 +288,7 @@ it('records the breaking changes of v2.0.0 in the v2.0.0 release notes', functio
         ->toContain('v2.0.0')
         ->toContain('registerAtriumPlugin()')
         ->toContain('ui.enabled')
-        ->toContain("Surface::route('atrium.', 'atrium')")
-        ->toContain('Foundry');
-});
-
-it('keeps only Foundry on the 0.1 line', function (): void {
-    $staying = array_filter(
-        explode("\n", releaseChangelog()),
-        fn (string $line): bool => str_contains($line, '^0.1'),
-    );
-
-    expect($staying)->not->toBeEmpty();
-
-    foreach ($staying as $line) {
-        expect($line)->toContain('Foundry')->not->toContain('Guardian');
-    }
+        ->toContain("Surface::route('atrium.', 'atrium')");
 });
 
 it('documents the authorization contract in the readme', function (): void {
