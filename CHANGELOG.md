@@ -2,10 +2,6 @@
 
 ## [Unreleased](https://github.com/Refactor-Circus/Keystone/compare/v4.0.0...HEAD)
 
-### Changed
-
-- Development no longer uses Ringside, Ring Master or the shared `refactor-circus/standards` package: they are gone from `require-dev`, the Composer repositories and plugins, CI, `.gitignore` and the agent hooks, along with `ring-master.yml`. `AGENTS.md` keeps the workflow rules and points only at this package's own standards in `docs/agent/`.
-
 ## [v4.0.0](https://github.com/Refactor-Circus/Keystone/compare/v3.0.3...v4.0.0) - 2026-12-21
 
 Released as v4.0.0, a major release: packages own their MCP tools. See [UPGRADE.md](UPGRADE.md).
@@ -110,7 +106,7 @@ Released as v2.0.0, matching the rest of the suite: Keystone no longer names Atr
 - `PackageServiceProvider::registerAtriumPlugin()` is removed. Atrium registers package UIs itself; drop the call from your provider's `boot()`.
 - The `{key}.ui.enabled` convention ends: Keystone no longer reads `ui.enabled`, so drop the `ui` key from your package config.
 - `Surface` has no built-in `atrium.` route prefix. Calls through `atrium.*` routes are no longer recorded as `atrium` but resolve like any other route name (`http` if a package registered the `atrium` key, else `code`, or `cli` in the console) unless the host names the surface itself with `Surface::route('atrium.', 'atrium')`.
-- Foundry, and any package that still calls `registerAtriumPlugin()`, stays on Keystone `^0.1` (v0.1.1) until it migrates. `dev-main` is now aliased to `2.0.x-dev`, so `^0.1` constraints never resolve `main`.
+- Any package that still calls `registerAtriumPlugin()` stays on Keystone `^0.1` (v0.1.1) until it migrates. `dev-main` is now aliased to `2.0.x-dev`, so `^0.1` constraints never resolve `main`.
 
 ### Added
 
