@@ -2,6 +2,10 @@
 
 ## [Unreleased](https://github.com/Refactor-Circus/Keystone/compare/v4.0.1...HEAD)
 
+### Added
+
+- `Database\DatabaseGuard`: once the host calls `enforce()`, a connection to another machine opens read-only in `local` and is refused in `testing`, the seed and migrate commands are refused against it, and outside those environments seeding and the destructive migrate commands are refused everywhere.
+
 ## [v4.0.1](https://github.com/Refactor-Circus/Keystone/compare/v4.0.0...v4.0.1) - 2026-12-30
 
 Released as v4.0.1, a patch release with no change for consumers.

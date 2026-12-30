@@ -125,6 +125,7 @@ Given the file's path, it evaluates the file under a local and a non-local `APP_
 | `Mcp\McpHooks` | The text other packages may change on every package's MCP server (see [Extension hooks](#extension-hooks)) |
 | `Exceptions\PackageException` | Base for a package's rule-broken exceptions (409 JSON, MCP error text) |
 | `Policies\Policy` | `allowsOn()` defers a child model to its parent's policy, for any signed-in user or a guest; `allowsAbility()` asks the authorization contract |
+| `Database\DatabaseGuard` | Keeps a developer's machine and the tests from changing a shared database. Opt-in (see [Safety checks](#safety-checks)) |
 | `Support\Surface` | Which surface a call came through: `api` (a package's JSON API called with a Passport access token, or by a guest), `web` (the same API called by a browser Passport signed in with its `CreateFreshApiToken` cookie), `mcp`, `cli`, `code`, one a package or host names for its routes with `route()`, or one a caller enters around its own calls with `using()` (an agent runtime, say) |
 
 ### Keyed maps
@@ -375,6 +376,33 @@ FakeRoles::install()
 ```
 
 A global grant or role applies in every scope, one in a scope applies in its child scopes, `grantsByItself()` is honoured, and a guest may do nothing. `FakePermissions` never asks the Gate.
+
+## Safety checks
+
+Keystone ships a check for the host. It does nothing until the host turns it on, from a service provider:
+
+```php
+use RefactorCircus\Keystone\Database\DatabaseGuard;
+
+public function register(): void
+{
+    $this->app->make(DatabaseGuard::class)->allowHosts(['mysql'])->enforce();
+}
+```
+
+### Shared databases
+
+In `local` and `testing`, `DatabaseGuard` calls a connection **shared** when a host it uses is not this machine. A sqlite database, a socket, `localhost`, `127.0.0.1`, `::1` and the hosts passed to `allowHosts()` (whole names, no wildcards) are this machine. The connection's `url` and its `read`, `write` and `direct` hosts all count. A tunnel on `127.0.0.1` looks like this machine.
+
+| Environment | A shared connection | Commands |
+|---|---|---|
+| `local` | Opens every session read-only (MySQL, MariaDB, PostgreSQL). SQL Server has no such session, so it is refused | `db:seed`, `db:wipe`, `migrate`, `migrate:fresh`, `migrate:refresh`, `migrate:reset` and `migrate:rollback` are refused against it, named with `--database` or the default |
+| `testing` | Is never connected to | The same |
+| any other | Is left alone | `db:seed` and every one of those except plain `migrate` are refused on every connection |
+
+`isShared($connection)` answers for a connection name or its configuration. The guard sits on Laravel's connectors for those four drivers, so a driver added with `DB::extend()` is not covered. A PostgreSQL pooler in transaction mode does not keep session settings; point a local connection at the server itself.
+
+The read-only session stops mistakes, not intent: a session can set itself writable again. Give people a read-only database user where it matters.
 
 ## Testing
 
