@@ -205,6 +205,29 @@ final class Arch
     }
 
     /**
+     * Files that call an outside service without a connector
+     * (`Http\Client\Connector`), by their source, with what each uses:
+     * Laravel's HTTP client, a Guzzle or Symfony client, cURL, or a URL
+     * opened as a file.
+     *
+     * @param  string|array<int, string>  $globs
+     * @return array<string, array<int, string>>
+     */
+    public static function directHttpCalls(string|array $globs): array
+    {
+        $gaps = [];
+        $calls = '/\bHttp::\w+|\bIlluminate\\\\(?:Support\\\\Facades\\\\Http\b|Http\\\\Client\\\\(?:Factory|PendingRequest)\b)|\bGuzzleHttp\\\\Client(?:Interface)?\b|\bSymfony\\\\Component\\\\HttpClient\b|\bcurl_(?:init|exec|multi_init)\b|\b(?:file_get_contents|fopen)\(\s*[\'"]https?:/';
+
+        foreach (array_merge(...array_map(fn (string $glob): array => glob($glob) ?: [], (array) $globs)) as $path) {
+            if (preg_match_all($calls, (string) file_get_contents($path), $matches) > 0) {
+                $gaps[basename($path, '.php')] = array_values(array_unique($matches[0]));
+            }
+        }
+
+        return $gaps;
+    }
+
+    /**
      * Models without a policy in the package's `{key}.policies` config, or
      * whose configured policy class does not exist.
      *

@@ -170,3 +170,18 @@ it('lists the files that reach the default connection instead of the package one
         'Injected' => ['ConnectionInterface $db'],
     ]);
 });
+
+it('lists the files that call an outside service without a connector', function (): void {
+    $dir = scratch([
+        'src/Facade.php' => "<?php\n\nuse Illuminate\\Support\\Facades\\Http;\n\nHttp::get('https://example.test');\n",
+        'src/Guzzle.php' => "<?php\n\nuse GuzzleHttp\\Client;\n",
+        'src/Curl.php' => "<?php\n\ncurl_init();\nfile_get_contents('https://example.test');\n",
+        'src/Connector.php' => "<?php\n\nuse GuzzleHttp\\RequestOptions;\nuse Saloon\\Http\\Request;\n\nfile_get_contents('composer.json');\n",
+    ]);
+
+    expect(Arch::directHttpCalls($dir.'/src/*.php'))->toBe([
+        'Curl' => ['curl_init', "file_get_contents('https:"],
+        'Facade' => ['Illuminate\\Support\\Facades\\Http', 'Http::get'],
+        'Guzzle' => ['GuzzleHttp\\Client'],
+    ]);
+});

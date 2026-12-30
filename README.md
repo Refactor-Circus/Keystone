@@ -115,6 +115,7 @@ Given the file's path, it evaluates the file under a local and a non-local `APP_
 | `Packages\Package`, `Packages\PackageRegistry` | A package's definition and config switches, and every installed package by key, found by namespace or walked with `each()` |
 | `Auth\Authorizer` | The `authorization.enabled` switch (`Package::authorizes()`), Gate checks on models (`can()`) and named abilities in a scope (`allows()`) |
 | `Authorization\Contracts\Permissions`, `Roles`, `Scope` | The authorization contract a role store implements, with a Gate fallback (see below) |
+| `Http\Client\Connector` | The base of every client for an outside service, on [Saloon](https://docs.saloon.dev): timeouts, retries, rate limits, token renewal, errors and logging (see [Outside services](#outside-services)) |
 | `Http\Requests\Request` | FormRequest with `persist()`, `actor()`, `allows()`, `allowsEach()`; guests get 401, others 403 |
 | `Http\Resources\JsonResource`, `Http\Resources\ResourceCollection` | API resources that answer MCP with the HTTP payload: `->toStructuredResponse()` gives `{data, meta?, ...additional}`. Each resource describes its fields in `schema()`, and a tool declares its output with `XResource::structuredSchema()` / `collectionSchema()` |
 | `Pagination\Pagination` | How a list pages - `pages()` (with a total), `simple()` (without) or `cursor()` - as one definition: its validation `rules()`, the tool input `schema()`, and the `meta()` its answer carries. `JsonResource::collectionSchema($schema, $pagination)` takes it |
@@ -375,6 +376,81 @@ FakeRoles::install()
 ```
 
 A global grant or role applies in every scope, one in a scope applies in its child scopes, `grantsByItself()` is honoured, and a guest may do nothing. `FakePermissions` never asks the Gate.
+
+## Outside services
+
+Every client for an outside service extends `Http\Client\Connector`, on [Saloon](https://docs.saloon.dev), so they all time out, retry, sign in, fail and log the same way. Saloon is optional; a package or host that has a client requires it:
+
+```bash
+composer require saloonphp/saloon:^4.5 saloonphp/rate-limit-plugin:^2.5
+```
+
+A client names its service, and signs in from `defaultAuth()`:
+
+```php
+use RefactorCircus\Keystone\Http\Client\ClientCredentials;
+use RefactorCircus\Keystone\Http\Client\ClientCredentialsAuthenticator;
+use RefactorCircus\Keystone\Http\Client\ClientSettings;
+use RefactorCircus\Keystone\Http\Client\Connector;
+use Saloon\Contracts\Authenticator;
+
+final class DepotConnector extends Connector
+{
+    public function __construct(ClientSettings $settings, private readonly ClientCredentials $credentials)
+    {
+        parent::__construct($settings);
+    }
+
+    public function name(): string
+    {
+        return 'depot';
+    }
+
+    protected function defaultAuth(): Authenticator
+    {
+        return new ClientCredentialsAuthenticator($this->credentials);
+    }
+}
+```
+
+`ClientSettings::fromArray()` reads `base_url`, `timeout`, `connect_timeout`, `tries`, `retry_interval` (milliseconds) and `requests_per_minute` from a config array. Requests are plain Saloon requests.
+
+- **A refused request throws.** Any status from 300 up is a Saloon `RequestException` carrying the service's answer, and no answer is a `FatalRequestException`. Redirects are not followed. A caller that gets a response got an answer, so a queued job or flow step that sends one fails when the service refuses it.
+- **Retries** are off until `tries` is above 1, and cover connection failures and 408, 500, 502, 503 and 504 answers. Only GET, HEAD and requests that implement `SafeToRepeat` are retried: mark a POST that only reads, never one that acts.
+- **Client credentials tokens** are cached, encrypted, until five minutes before they expire. A 401 or 403 renews the token and sends the request once more. No token is a `ClientSignInException`.
+- **Rate limits**: a 429 throws `RateLimitReachedException`, and so does every later call, unsent, until the service's `Retry-After` has passed. `requests_per_minute` sets a limit of your own. Both are shared through the cache.
+- **Logs** hold the service, method, path, status and time of each answer (`debug`, or `warning` for a failure), never headers, query strings or bodies. An exception's message quotes the service's answer, so show it to operators, not customers.
+
+`ConcurrentRequests::send()` sends several at once under the same rules, to one service or many, and gives each outcome under its own key:
+
+```php
+$outcomes = ConcurrentRequests::send([
+    'stock' => [$depot, new GetStockRequest($sku)],
+    'price' => [$pricing, new GetPriceRequest($sku)],
+]);
+
+if ($outcomes['stock'] instanceof Throwable) {
+    // Only the stock request failed.
+}
+```
+
+In tests, `Testing\HttpClients` answers instead of the service. Sign-ins succeed, retries do not wait, and a request nothing answers fails the test:
+
+```php
+$sent = HttpClients::fake([
+    GetStockRequest::class => MockResponse::make(['on_hand' => 4]),
+]);
+
+$sent->assertSentCount(1, GetStockRequest::class);
+
+afterEach(fn () => HttpClients::reset());
+```
+
+An architecture test keeps other clients out: `Testing\Arch::directHttpCalls($globs)` lists the files that use Laravel's HTTP client, Guzzle, Symfony's client or cURL directly. It reads source text, so it cannot see a call made through an SDK.
+
+```php
+expect(Arch::directHttpCalls(__DIR__.'/../src/Domains/*/*/*.php'))->toBe([]);
+```
 
 ## Testing
 

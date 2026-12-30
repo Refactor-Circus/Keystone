@@ -2,6 +2,11 @@
 
 ## [Unreleased](https://github.com/Refactor-Circus/Keystone/compare/v4.0.1...HEAD)
 
+### Added
+
+- `Http\Client\Connector`, the base of every client for an outside service, on Saloon: timeouts, retries of requests that are safe to repeat (`SafeToRepeat`), rate limits, an exception for every refused request, and logs without secrets. With it come `ClientSettings`, `ClientCredentials` and `ClientCredentialsAuthenticator` (an encrypted cached token, renewed when refused), and `ConcurrentRequests`. `saloonphp/saloon` and `saloonphp/rate-limit-plugin` are suggested, not required. See "Outside services" in the README.
+- `Testing\HttpClients` fakes those clients, and `Testing\Arch::directHttpCalls()` lists files that call an outside service without one.
+
 ## [v4.0.1](https://github.com/Refactor-Circus/Keystone/compare/v4.0.0...v4.0.1) - 2026-12-30
 
 Released as v4.0.1, a patch release with no change for consumers.

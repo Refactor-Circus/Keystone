@@ -345,3 +345,15 @@ it('documents the shared config pattern and its helpers for v2.1.0', function ()
         ->toContain('Testing\ConfigShape')
         ->toContain('Package::authorizes()');
 });
+
+it('documents the client for outside services in the readme', function (string $part): void {
+    expect(markdownSection(packageFile('README.md'), '## Outside services'))->toContain($part);
+})->with([
+    'ClientSettings::fromArray()',
+    'ClientCredentialsAuthenticator',
+    'SafeToRepeat',
+    'RateLimitReachedException',
+    'ConcurrentRequests::send(',
+    'HttpClients::fake(',
+    'Arch::directHttpCalls(',
+]);
