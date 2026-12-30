@@ -126,7 +126,9 @@ Given the file's path, it evaluates the file under a local and a non-local `APP_
 | `Exceptions\PackageException` | Base for a package's rule-broken exceptions (409 JSON, MCP error text) |
 | `Policies\Policy` | `allowsOn()` defers a child model to its parent's policy, for any signed-in user or a guest; `allowsAbility()` asks the authorization contract |
 | `Database\DatabaseGuard` | Keeps a developer's machine and the tests from changing a shared database. Opt-in (see [Safety checks](#safety-checks)) |
+| `Http\Fetching\SafeUrlFetcher`, `FetchLimits`, `HostResolver` | Fetches a URL a caller supplied without being sent to an internal address (see [Fetching a URL](#fetching-a-url)) |
 | `Mail\MailerDelivery` | Whether a mailer sends what it is given, and an opt-in rule that refuses the ones that do not (see [Mail that is not sent](#mail-that-is-not-sent)) |
+| `Testing\FakeHostResolver` | Answers the URL fetcher's host lookups from a list, to pair with `Http::fake()` |
 | `Support\Surface` | Which surface a call came through: `api` (a package's JSON API called with a Passport access token, or by a guest), `web` (the same API called by a browser Passport signed in with its `CreateFreshApiToken` cookie), `mcp`, `cli`, `code`, one a package or host names for its routes with `route()`, or one a caller enters around its own calls with `using()` (an agent runtime, say) |
 
 ### Keyed maps
@@ -380,7 +382,7 @@ A global grant or role applies in every scope, one in a scope applies in its chi
 
 ## Safety checks
 
-Keystone ships two checks for the host. Neither does anything until the host turns it on, from a service provider:
+Keystone ships three checks for the host. None does anything until the host calls it; turn on the first two from a service provider:
 
 ```php
 use RefactorCircus\Keystone\Database\DatabaseGuard;
@@ -410,6 +412,30 @@ The read-only session stops mistakes, not intent: a session can set itself writa
 ### Mail that is not sent
 
 The `log` and `array` transports keep a message and report it sent, and so does a `failover` or `roundrobin` mailer that hands to one, as Laravel's stock `failover` does. `MailerDelivery::enforce()` makes sending through any of them throw `UndeliverableMailerException` in `production`, or in the environments passed to it. `delivers($mailer)` and `firstNonDelivering($mailer)` answer for a mailer at any time.
+
+### Fetching a URL
+
+`SafeUrlFetcher` fetches a URL someone else supplied:
+
+```php
+use RefactorCircus\Keystone\Exceptions\UrlFetchException;
+use RefactorCircus\Keystone\Http\Fetching\FetchLimits;
+use RefactorCircus\Keystone\Http\Fetching\SafeUrlFetcher;
+
+try {
+    $fetched = app(SafeUrlFetcher::class)->fetch($url, new FetchLimits(maxBytes: 5 * 1024 * 1024));
+} catch (UrlFetchException $e) {
+    // $e->failure is Refused, Failed, TooLarge or TooManyRedirects
+}
+
+$fetched->body;
+```
+
+It looks the host up once, refuses it unless every address it answers with is public, and pins the connection to the address it checked, so a second lookup cannot answer differently. Private, reserved, link-local, multicast and cloud metadata addresses are refused, and so are IPv6 addresses that carry an IPv4 one. Each redirect is checked and pinned the same way. The size cap stops the transfer, and the timeout covers the whole fetch.
+
+By default only `https` on port 443 is allowed; `FetchLimits` takes other schemes and ports. A third argument to `fetch()`, a closure given each URL before it is connected, can refuse more by throwing. A configured HTTP proxy is not used, since it would look the host up itself. The declared MIME type is the server's word, not proof of what the body is.
+
+In tests, bind `Testing\FakeHostResolver` to `HostResolver` next to `Http::fake()`.
 
 ## Testing
 

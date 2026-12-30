@@ -11,6 +11,8 @@ use RefactorCircus\Keystone\Authorization\Contracts\Roles;
 use RefactorCircus\Keystone\Authorization\GatePermissions;
 use RefactorCircus\Keystone\Authorization\NullRoles;
 use RefactorCircus\Keystone\Database\DatabaseGuard;
+use RefactorCircus\Keystone\Http\Fetching\DnsHostResolver;
+use RefactorCircus\Keystone\Http\Fetching\HostResolver;
 use RefactorCircus\Keystone\Mail\MailerDelivery;
 use RefactorCircus\Keystone\Mcp\McpHooks;
 use RefactorCircus\Keystone\Packages\PackageRegistry;
@@ -39,5 +41,6 @@ class KeystoneServiceProvider extends ServiceProvider
         $this->app->singletonIf(Roles::class, NullRoles::class);
         $this->app->singletonIf(DatabaseGuard::class);
         $this->app->singletonIf(MailerDelivery::class);
+        $this->app->singletonIf(HostResolver::class, DnsHostResolver::class);
     }
 }

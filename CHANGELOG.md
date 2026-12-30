@@ -5,6 +5,7 @@
 ### Added
 
 - `Database\DatabaseGuard`: once the host calls `enforce()`, a connection to another machine opens read-only in `local` and is refused in `testing`, the seed and migrate commands are refused against it, and outside those environments seeding and the destructive migrate commands are refused everywhere.
+- `Http\Fetching\SafeUrlFetcher`: fetches a caller's URL with the resolved address checked and pinned on every hop, a size cap and an overall timeout. `Testing\FakeHostResolver` answers its lookups in tests.
 - `Mail\MailerDelivery`: whether a mailer, or one it hands to, keeps a message instead of sending it, and an opt-in `enforce()` that makes sending through one throw in production.
 
 ## [v4.0.1](https://github.com/Refactor-Circus/Keystone/compare/v4.0.0...v4.0.1) - 2026-12-30
