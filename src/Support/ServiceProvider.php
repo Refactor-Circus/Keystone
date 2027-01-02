@@ -43,23 +43,37 @@ abstract class ServiceProvider extends BaseServiceProvider
      * off. Nothing loads while routes are cached. The group takes the package's `routePrefix()`,
      * `routeMiddleware()` and its `{key}.` name prefix.
      *
-     * Name a feature the package declared, such as `transfers`, to put the
-     * routes behind that one as well.
-     *
      * Routes load once, when this is called: a package registered after
      * routes are loaded or cached gets none from that call.
      */
-    protected function loadApiRoutesFrom(string|Closure $routes, ?Package $package = null, ?string $feature = null): void
+    protected function loadApiRoutesFrom(string|Closure $routes, ?Package $package = null): void
+    {
+        $this->loadRoutesBehind([], $routes, $package ?? $this->package());
+    }
+
+    /**
+     * `loadApiRoutesFrom()` for routes that are behind another feature the
+     * package declared, such as `transfers`, as well as its `api`.
+     */
+    protected function loadFeatureRoutesFrom(string $feature, string|Closure $routes, ?Package $package = null): void
     {
         $package ??= $this->package();
 
+        $this->loadRoutesBehind([$package->key.'.'.$feature], $routes, $package);
+    }
+
+    /**
+     * @param  list<string>  $names  full names, besides the package's `api`
+     */
+    private function loadRoutesBehind(array $names, string|Closure $routes, Package $package): void
+    {
         if (! isset($package->features['api'])) {
             $package->feature('api', config: 'routes.enabled', default: true);
         }
 
         $features = $this->app->make(Features::class);
 
-        $names = [$package->key.'.api', ...$feature === null ? [] : [$package->key.'.'.$feature]];
+        $names = [$package->key.'.api', ...$names];
 
         if (! array_all($names, $features->registers(...)) || $this->routesAreCached()) {
             return;

@@ -117,7 +117,7 @@ With Pennant:
 - Routes and web MCP servers are always registered, and answer 404 while their flag is off for the caller. The check runs after the package's own middleware, so a guest still gets a 401 from `auth:api`. A feature declared with `everyone: true` is checked before it instead.
 - Run Pennant's migration before serving requests when its store is the database.
 
-Put a package's routes behind one of its own features as well as `api` with `loadApiRoutesFrom($routes, feature: 'transfers')`. For a route outside that group, ask `Features::registers('showroom.transfers')` whether to register it and give it `Features::guard($middleware, ['showroom.transfers'])`. Without Pennant that is the config switch and the middleware unchanged.
+Put a package's routes behind one of its own features as well as `api` with `loadFeatureRoutesFrom('transfers', $routes)`. For a route outside that group, ask `Features::registers('showroom.transfers')` whether to register it and give it `Features::guard($middleware, ['showroom.transfers'])`. Without Pennant that is the config switch and the middleware unchanged.
 
 A feature that cannot differ per user, such as an API for guests, is declared with `everyone: true`:
 

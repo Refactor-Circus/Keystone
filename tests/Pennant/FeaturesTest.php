@@ -200,7 +200,7 @@ it('puts routes behind a feature of the package as well as its api', function ()
     {
         public function load(Package $package): void
         {
-            $this->loadApiRoutesFrom(fn () => Route::get('exports', fn (): string => 'ok'), $package, feature: 'exports');
+            $this->loadFeatureRoutesFrom('exports', fn () => Route::get('exports', fn (): string => 'ok'), $package);
         }
     })->load($package);
 

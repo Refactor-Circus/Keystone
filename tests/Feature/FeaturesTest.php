@@ -79,7 +79,7 @@ it('leaves routes of a feature that is off unregistered without Pennant', functi
     {
         public function load(Package $package): void
         {
-            $this->loadApiRoutesFrom(fn () => Route::get('exports', fn (): string => 'ok')->name('exports'), $package, feature: 'exports');
+            $this->loadFeatureRoutesFrom('exports', fn () => Route::get('exports', fn (): string => 'ok')->name('exports'), $package);
         }
     })->load($package);
     app('router')->getRoutes()->refreshNameLookups();
