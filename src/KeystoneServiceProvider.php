@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace RefactorCircus\Keystone;
 
+use Illuminate\Contracts\Http\Kernel as HttpKernelContract;
+use Illuminate\Foundation\Http\Kernel as HttpKernel;
+use Illuminate\Routing\Middleware\SubstituteBindings;
+use Illuminate\Routing\Router;
 use Illuminate\Support\ServiceProvider;
 use RefactorCircus\Keystone\Authorization\Abilities;
 use RefactorCircus\Keystone\Authorization\Contracts\Permissions;
@@ -13,6 +17,7 @@ use RefactorCircus\Keystone\Authorization\NullRoles;
 use RefactorCircus\Keystone\Database\DatabaseGuard;
 use RefactorCircus\Keystone\Http\Fetching\DnsHostResolver;
 use RefactorCircus\Keystone\Http\Fetching\HostResolver;
+use RefactorCircus\Keystone\Http\Middleware\EnsurePermission;
 use RefactorCircus\Keystone\Mail\MailerDelivery;
 use RefactorCircus\Keystone\Mcp\McpHooks;
 use RefactorCircus\Keystone\Packages\PackageRegistry;
@@ -27,7 +32,8 @@ use RefactorCircus\Keystone\Support\Surface;
  * registry, Gate-backed permissions and a null role store until a role store
  * binds its own with `singleton()` or `scoped()`, which wins in either
  * provider order. The database guard and the mailer delivery rule do nothing
- * until the host calls their `enforce()`.
+ * until the host calls their `enforce()`, and the `keystone.permission`
+ * middleware nothing until a route names it.
  */
 class KeystoneServiceProvider extends ServiceProvider
 {
@@ -42,5 +48,20 @@ class KeystoneServiceProvider extends ServiceProvider
         $this->app->singletonIf(DatabaseGuard::class);
         $this->app->singletonIf(MailerDelivery::class);
         $this->app->singletonIf(HostResolver::class, DnsHostResolver::class);
+    }
+
+    public function boot(): void
+    {
+        $this->callAfterResolving('router', function (Router $router): void {
+            $router->aliasMiddleware(EnsurePermission::ALIAS, EnsurePermission::class);
+        });
+
+        // Ahead of route model binding, or a refused user is told which
+        // records exist: 404 for a missing one, 403 for the rest.
+        $this->callAfterResolving(HttpKernelContract::class, function (HttpKernelContract $kernel): void {
+            if ($kernel instanceof HttpKernel) {
+                $kernel->addToMiddlewarePriorityBefore(SubstituteBindings::class, EnsurePermission::class);
+            }
+        });
     }
 }

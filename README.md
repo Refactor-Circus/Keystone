@@ -115,6 +115,7 @@ Given the file's path, it evaluates the file under a local and a non-local `APP_
 | `Packages\Package`, `Packages\PackageRegistry` | A package's definition and config switches, and every installed package by key, found by namespace or walked with `each()` |
 | `Auth\Authorizer` | The `authorization.enabled` switch (`Package::authorizes()`), Gate checks on models (`can()`) and named abilities in a scope (`allows()`) |
 | `Authorization\Contracts\Permissions`, `Roles`, `Scope` | The authorization contract a role store implements, with a Gate fallback (see below) |
+| `Http\Middleware\EnsurePermission` | `keystone.permission:{ability}`: closes a whole surface to users who don't hold an ability globally (see [Checking](#checking)) |
 | `Http\Requests\Request` | FormRequest with `persist()`, `actor()`, `allows()`, `allowsEach()`; guests get 401, others 403 |
 | `Http\Resources\JsonResource`, `Http\Resources\ResourceCollection` | API resources that answer MCP with the HTTP payload: `->toStructuredResponse()` gives `{data, meta?, ...additional}`. Each resource describes its fields in `schema()`, and a tool declares its output with `XResource::structuredSchema()` / `collectionSchema()` |
 | `Pagination\Pagination` | How a list pages - `pages()` (with a total), `simple()` (without) or `cursor()` - as one definition: its validation `rules()`, the tool input `schema()`, and the `meta()` its answer carries. `JsonResource::collectionSchema($schema, $pagination)` takes it |
@@ -362,6 +363,14 @@ final class WidgetPolicy extends Policy
 ```
 
 So `can()` reaches the policy and the policy reaches the contract; neither helper calls the other, and `allowsOn()` keeps deferring a child model to its parent's policy.
+
+To close a whole surface, such as an API or an MCP server, put `keystone.permission` after the authentication middleware:
+
+```php
+'middleware' => ['api', 'auth:api', 'keystone.permission:acme.api.access'],
+```
+
+The user must hold the ability globally: one held only in an organization or a team is refused. Several abilities, separated by commas, must all be held. A guest gets a 401 and anyone else a 403, both before route model binding, so a refused user cannot tell which records exist. (Laravel's `can` runs after it.) The policies still decide each action.
 
 ### Testing
 
