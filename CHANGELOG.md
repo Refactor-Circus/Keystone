@@ -10,6 +10,7 @@
 ### Changed
 
 - With Pennant installed, `loadApiRoutesFrom()` and `registerMcpServer()` always register their routes, which answer 404 while the flag is off. A flag starts at `routes.enabled` or `mcp.web.enabled`, so nothing opens or closes on upgrade, but once Pennant has stored it, change the flag and not the config. Run Pennant's migration and rebuild the route cache when upgrading. Without Pennant nothing changes.
+- `dev-main` is now aliased to `4.1.x-dev`, so packages can require `^4.1` while developing against `main`.
 
 ## [v4.0.1](https://github.com/Refactor-Circus/Keystone/compare/v4.0.0...v4.0.1) - 2026-12-30
 
