@@ -115,6 +115,7 @@ Given the file's path, it evaluates the file under a local and a non-local `APP_
 | `Packages\Package`, `Packages\PackageRegistry` | A package's definition and config switches, and every installed package by key, found by namespace or walked with `each()` |
 | `Auth\Authorizer` | The `authorization.enabled` switch (`Package::authorizes()`), Gate checks on models (`can()`) and named abilities in a scope (`allows()`) |
 | `Authorization\Contracts\Permissions`, `Roles`, `Scope` | The authorization contract a role store implements, with a Gate fallback (see below) |
+| `Http\Middleware\EnsurePermission` | `keystone.permission:{ability}`: closes a whole surface to users who don't hold an ability globally (see [Checking](#checking)) |
 | `Http\Requests\Request` | FormRequest with `persist()`, `actor()`, `allows()`, `allowsEach()`; guests get 401, others 403 |
 | `Http\Resources\JsonResource`, `Http\Resources\ResourceCollection` | API resources that answer MCP with the HTTP payload: `->toStructuredResponse()` gives `{data, meta?, ...additional}`. Each resource describes its fields in `schema()`, and a tool declares its output with `XResource::structuredSchema()` / `collectionSchema()` |
 | `Pagination\Pagination` | How a list pages - `pages()` (with a total), `simple()` (without) or `cursor()` - as one definition: its validation `rules()`, the tool input `schema()`, and the `meta()` its answer carries. `JsonResource::collectionSchema($schema, $pagination)` takes it |
@@ -125,6 +126,10 @@ Given the file's path, it evaluates the file under a local and a non-local `APP_
 | `Mcp\McpHooks` | The text other packages may change on every package's MCP server (see [Extension hooks](#extension-hooks)) |
 | `Exceptions\PackageException` | Base for a package's rule-broken exceptions (409 JSON, MCP error text) |
 | `Policies\Policy` | `allowsOn()` defers a child model to its parent's policy, for any signed-in user or a guest; `allowsAbility()` asks the authorization contract |
+| `Database\DatabaseGuard` | Keeps a developer's machine and the tests from changing a shared database. Opt-in (see [Safety checks](#safety-checks)) |
+| `Http\Fetching\SafeUrlFetcher`, `FetchLimits`, `HostResolver` | Fetches a URL a caller supplied without being sent to an internal address (see [Fetching a URL](#fetching-a-url)) |
+| `Mail\MailerDelivery` | Whether a mailer sends what it is given, and an opt-in rule that refuses the ones that do not (see [Mail that is not sent](#mail-that-is-not-sent)) |
+| `Testing\FakeHostResolver` | Answers the URL fetcher's host lookups from a list, to pair with `Http::fake()` |
 | `Support\Surface` | Which surface a call came through: `api` (a package's JSON API called with a Passport access token, or by a guest), `web` (the same API called by a browser Passport signed in with its `CreateFreshApiToken` cookie), `mcp`, `cli`, `code`, one a package or host names for its routes with `route()`, or one a caller enters around its own calls with `using()` (an agent runtime, say) |
 
 ### Keyed maps
@@ -359,6 +364,14 @@ final class WidgetPolicy extends Policy
 
 So `can()` reaches the policy and the policy reaches the contract; neither helper calls the other, and `allowsOn()` keeps deferring a child model to its parent's policy.
 
+To close a whole surface, such as an API or an MCP server, put `keystone.permission` after the authentication middleware:
+
+```php
+'middleware' => ['api', 'auth:api', 'keystone.permission:acme.api.access'],
+```
+
+The user must hold the ability globally: one held only in an organization or a team is refused. Several abilities, separated by commas, must all be held. A guest gets a 401 and anyone else a 403, both before route model binding, so a refused user cannot tell which records exist. (Laravel's `can` runs after it.) The policies still decide each action.
+
 ### Testing
 
 `Testing\FakePermissions` and `Testing\FakeRoles` keep grants and roles in memory. `install()` binds each in place of the defaults, and they work together in either order:
@@ -375,6 +388,63 @@ FakeRoles::install()
 ```
 
 A global grant or role applies in every scope, one in a scope applies in its child scopes, `grantsByItself()` is honoured, and a guest may do nothing. `FakePermissions` never asks the Gate.
+
+## Safety checks
+
+Keystone ships three checks for the host. None does anything until the host calls it; turn on the first two from a service provider:
+
+```php
+use RefactorCircus\Keystone\Database\DatabaseGuard;
+use RefactorCircus\Keystone\Mail\MailerDelivery;
+
+public function register(): void
+{
+    $this->app->make(DatabaseGuard::class)->allowHosts(['mysql'])->enforce();
+    $this->app->make(MailerDelivery::class)->enforce();
+}
+```
+
+### Shared databases
+
+In `local` and `testing`, `DatabaseGuard` calls a connection **shared** when a host it uses is not this machine. A sqlite database, a socket, `localhost`, `127.0.0.1`, `::1` and the hosts passed to `allowHosts()` (whole names, no wildcards) are this machine. The connection's `url` and its `read`, `write` and `direct` hosts all count. A tunnel on `127.0.0.1` looks like this machine.
+
+| Environment | A shared connection | Commands |
+|---|---|---|
+| `local` | Opens every session read-only (MySQL, MariaDB, PostgreSQL). SQL Server has no such session, so it is refused | `db:seed`, `db:wipe`, `migrate`, `migrate:fresh`, `migrate:refresh`, `migrate:reset` and `migrate:rollback` are refused against it, named with `--database` or the default |
+| `testing` | Is never connected to | The same |
+| any other | Is left alone | `db:seed` and every one of those except plain `migrate` are refused on every connection |
+
+`isShared($connection)` answers for a connection name or its configuration. The guard sits on Laravel's connectors for those four drivers, so a driver added with `DB::extend()` is not covered. A PostgreSQL pooler in transaction mode does not keep session settings; point a local connection at the server itself.
+
+The read-only session stops mistakes, not intent: a session can set itself writable again. Give people a read-only database user where it matters.
+
+### Mail that is not sent
+
+The `log` and `array` transports keep a message and report it sent, and so does a `failover` or `roundrobin` mailer that hands to one, as Laravel's stock `failover` does. `MailerDelivery::enforce()` makes sending through any of them throw `UndeliverableMailerException` in `production`, or in the environments passed to it. `delivers($mailer)` and `firstNonDelivering($mailer)` answer for a mailer at any time.
+
+### Fetching a URL
+
+`SafeUrlFetcher` fetches a URL someone else supplied:
+
+```php
+use RefactorCircus\Keystone\Exceptions\UrlFetchException;
+use RefactorCircus\Keystone\Http\Fetching\FetchLimits;
+use RefactorCircus\Keystone\Http\Fetching\SafeUrlFetcher;
+
+try {
+    $fetched = app(SafeUrlFetcher::class)->fetch($url, new FetchLimits(maxBytes: 5 * 1024 * 1024));
+} catch (UrlFetchException $e) {
+    // $e->failure is Refused, Failed, TooLarge or TooManyRedirects
+}
+
+$fetched->body;
+```
+
+It looks the host up once, refuses it unless every address it answers with is public, and pins the connection to the address it checked, so a second lookup cannot answer differently. Private, reserved, link-local, multicast and cloud metadata addresses are refused, and so are IPv6 addresses that carry an IPv4 one. Each redirect is checked and pinned the same way. The size cap stops the transfer, and the timeout covers the whole fetch.
+
+By default only `https` on port 443 is allowed; `FetchLimits` takes other schemes and ports. A third argument to `fetch()`, a closure given each URL before it is connected, can refuse more by throwing. A configured HTTP proxy is not used, since it would look the host up itself. The declared MIME type is the server's word, not proof of what the body is.
+
+In tests, bind `Testing\FakeHostResolver` to `HostResolver` next to `Http::fake()`.
 
 ## Testing
 
