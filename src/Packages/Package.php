@@ -44,7 +44,7 @@ final class Package
      * The features the package declares, each with the config switch it
      * falls back to.
      *
-     * @var array<string, array{config: string, default: bool, everyone: bool}>
+     * @var array<string, array{config: string, default: bool, everyone: bool, strict: bool}>
      */
     public private(set) array $features = [];
 
@@ -93,14 +93,17 @@ final class Package
      * Pass `everyone: true` for a feature that cannot differ per user, such
      * as a public API: it always takes the value for everyone, and its routes
      * check it before any other middleware runs.
+     *
+     * Pass `strict: true` for a switch that must be exactly `true` in the
+     * config to count as on, so the env string `"true"` does not.
      */
-    public function feature(string $name, string $config, bool $default, bool $everyone = false): self
+    public function feature(string $name, string $config, bool $default, bool $everyone = false, bool $strict = false): self
     {
         if (preg_match('/^[a-z0-9]+([.-][a-z0-9]+)*$/', $name) !== 1) {
             throw new InvalidArgumentException("The feature name [{$name}] must be lowercase words joined by dots or hyphens.");
         }
 
-        $this->features[$name] = ['config' => $config, 'default' => $default, 'everyone' => $everyone];
+        $this->features[$name] = ['config' => $config, 'default' => $default, 'everyone' => $everyone, 'strict' => $strict];
 
         return $this;
     }
@@ -130,6 +133,10 @@ final class Package
     public function configuredFeature(string $feature): bool
     {
         $declared = $this->features[$feature] ?? throw new InvalidArgumentException("The package [{$this->key}] declares no feature [{$feature}].");
+
+        if ($declared['strict']) {
+            return app(Repository::class)->get($this->configKey($declared['config']), $declared['default']) === true;
+        }
 
         return $this->flag($declared['config'], $declared['default']);
     }

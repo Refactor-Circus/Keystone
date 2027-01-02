@@ -87,3 +87,15 @@ it('leaves routes of a feature that is off unregistered without Pennant', functi
     expect(Route::has('plain.exports'))->toBe($enabled)
         ->and(app(Features::class)->guard(['api'], ['plain.exports']))->toBe(['api']);
 })->with([true, false]);
+
+it('reads a strict switch as on only when it is exactly true', function (mixed $value, bool $on): void {
+    $package = app(PackageRegistry::class)->register(
+        Package::make('plain', 'Plain')->feature('exports', config: 'exports.enabled', default: false, strict: true),
+    );
+
+    expect($package->active('exports'))->toBeFalse();
+
+    config()->set('plain.exports.enabled', $value);
+
+    expect($package->active('exports'))->toBe($on);
+})->with([[true, true], ['true', false], [1, false], [null, false], [false, false]]);

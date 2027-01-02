@@ -127,6 +127,8 @@ A feature that cannot differ per user, such as an API for guests, is declared wi
 
 It always takes the value for everyone, a user's own value is ignored, and its routes check it before any other middleware. Use it whenever the package's middleware does work for a guest, so that a closed API does none.
 
+Add `strict: true` when only the boolean `true` may turn the switch on, and the env string `"true"` must not.
+
 A feature says whether something exists; permissions still decide who may use it. Keep security and infrastructure settings (`authorization.enabled`, the local MCP server, caches, logging) plain config switches read with `Package::flag()`: a flag must not be able to turn a check off.
 
 ### Checking the shape
