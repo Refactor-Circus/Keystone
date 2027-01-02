@@ -16,7 +16,9 @@ final class AcmeServiceProvider extends PackageServiceProvider
 {
     protected function definition(): Package
     {
-        return Package::make('acme', __NAMESPACE__)->label('Acme')->server(AcmeServer::class);
+        return Package::make('acme', __NAMESPACE__)->label('Acme')->server(AcmeServer::class)
+            ->feature('api', config: 'routes.enabled', default: true)
+            ->feature('mcp', config: 'mcp.web.enabled', default: true);
     }
 
     public function register(): void

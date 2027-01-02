@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider as BaseServiceProvider;
+use RefactorCircus\Keystone\Features\Features;
 use RefactorCircus\Keystone\Packages\Package;
 use RefactorCircus\Keystone\Packages\PackageRegistry;
 
@@ -35,9 +36,12 @@ abstract class ServiceProvider extends BaseServiceProvider
      * Load a routes file, or a closure declaring routes, inside a package's
      * JSON API route group: this provider's own package, or the one given,
      * so a provider can add a route to another package (or, through
-     * `PackageRegistry::each()`, to every package). Nothing loads while that
-     * package's `routes.enabled` config key is off (it is on when absent) or
-     * routes are cached. The group takes the package's `routePrefix()`,
+     * `PackageRegistry::each()`, to every package). The routes are
+     * behind that package's `api` feature when it declares one: with Pennant
+     * they always load and answer 404 while the flag is off. A package that
+     * declares none has no flag, and nothing loads while its `routes.enabled`
+     * config key is off (it is on when absent). Nothing loads while routes
+     * are cached. The group takes the package's `routePrefix()`,
      * `routeMiddleware()` and its `{key}.` name prefix.
      *
      * Routes load once, when this is called: a package registered after
@@ -45,14 +49,39 @@ abstract class ServiceProvider extends BaseServiceProvider
      */
     protected function loadApiRoutesFrom(string|Closure $routes, ?Package $package = null): void
     {
+        $this->loadRoutesBehind([], $routes, $package ?? $this->package());
+    }
+
+    /**
+     * `loadApiRoutesFrom()` for routes that are behind another feature the
+     * package declared, such as `transfers`, as well as its `api`.
+     */
+    protected function loadFeatureRoutesFrom(string $feature, string|Closure $routes, ?Package $package = null): void
+    {
         $package ??= $this->package();
 
-        if (! $package->flag('routes.enabled', true) || $this->routesAreCached()) {
+        $this->loadRoutesBehind([$package->key.'.'.$feature], $routes, $package);
+    }
+
+    /**
+     * @param  list<string>  $names  full names, besides the package's `api`, if it has one
+     */
+    private function loadRoutesBehind(array $names, string|Closure $routes, Package $package): void
+    {
+        $features = $this->app->make(Features::class);
+
+        if ($package->declares('api')) {
+            $names = [$package->key.'.api', ...$names];
+        } elseif (! $package->flag('routes.enabled', true)) {
+            return;
+        }
+
+        if (! array_all($names, $features->registers(...)) || $this->routesAreCached()) {
             return;
         }
 
         Route::prefix($package->routePrefix())
-            ->middleware($package->routeMiddleware())
+            ->middleware($features->guard($package->routeMiddleware(), $names))
             ->name($package->key.'.')
             ->group($routes);
     }

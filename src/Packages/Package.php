@@ -6,8 +6,10 @@ namespace RefactorCircus\Keystone\Packages;
 
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 use Laravel\Mcp\Server;
 use Laravel\Mcp\Server\Tool;
+use RefactorCircus\Keystone\Features\Features;
 
 /**
  * One package of the suite, as the shared runtime knows it.
@@ -38,6 +40,14 @@ final class Package
      */
     public private(set) bool $authorization = true;
 
+    /**
+     * The features the package declares, each with the config switch it
+     * falls back to.
+     *
+     * @var array<string, array{config: string, default: bool, everyone: bool, strict: bool}>
+     */
+    public private(set) array $features = [];
+
     private function __construct(
         public private(set) string $key,
         public private(set) string $namespace,
@@ -66,6 +76,80 @@ final class Package
         $this->server = $server;
 
         return $this;
+    }
+
+    /**
+     * Declare a feature that can be turned on and off: with Laravel Pennant
+     * by the flag `{key}.{name}`, without it by the config switch under the
+     * package's config file. The default is the switch's value when the
+     * config leaves it out.
+     *
+     *     ->feature('transfers', config: 'transfers.enabled', default: true)
+     *
+     * Each package declares its own, and only its own: nothing declares a
+     * feature for another package. `loadApiRoutesFrom()` and
+     * `registerMcpServer()` ask the features named `api` and `mcp`. Keep a
+     * security setting, such as `authorization.enabled`, a plain config
+     * switch.
+     *
+     * Pass `everyone: true` for a feature that cannot differ per user, such
+     * as a public API: it always takes the value for everyone, and its routes
+     * check it before any other middleware runs.
+     *
+     * Pass `strict: true` for a switch that must be exactly `true` in the
+     * config to count as on, so the env string `"true"` does not.
+     */
+    public function feature(string $name, string $config, bool $default, bool $everyone = false, bool $strict = false): self
+    {
+        if (preg_match('/^[a-z0-9]+([.-][a-z0-9]+)*$/', $name) !== 1) {
+            throw new InvalidArgumentException("The feature name [{$name}] must be lowercase words joined by dots or hyphens.");
+        }
+
+        $this->features[$name] = ['config' => $config, 'default' => $default, 'everyone' => $everyone, 'strict' => $strict];
+
+        return $this;
+    }
+
+    /**
+     * Whether the package declared the feature, for a package that extends
+     * others and reads a feature they may not have.
+     */
+    public function declares(string $feature): bool
+    {
+        return isset($this->features[$feature]);
+    }
+
+    /**
+     * Whether one of the package's features is on for the signed-in user, or
+     * for everyone when no one is signed in (see `Features`).
+     */
+    public function active(string $feature): bool
+    {
+        return app(Features::class)->active($this->key.'.'.$feature);
+    }
+
+    /**
+     * Whether one of the package's features is on for the given user; null
+     * asks the value for everyone.
+     */
+    public function activeFor(string $feature, mixed $user): bool
+    {
+        return app(Features::class)->activeFor($this->key.'.'.$feature, $user);
+    }
+
+    /**
+     * The value a declared feature's config switch gives it, whatever its
+     * Pennant flag says. Ask `active()` whether the feature is on.
+     */
+    public function configuredFeature(string $feature): bool
+    {
+        $declared = $this->features[$feature] ?? throw new InvalidArgumentException("The package [{$this->key}] declares no feature [{$feature}].");
+
+        if ($declared['strict']) {
+            return app(Repository::class)->get($this->configKey($declared['config']), $declared['default']) === true;
+        }
+
+        return $this->flag($declared['config'], $declared['default']);
     }
 
     /**

@@ -17,7 +17,9 @@ final class BareServiceProvider extends PackageServiceProvider
 {
     protected function definition(): Package
     {
-        return Package::make('bare', __NAMESPACE__)->server(AcmeServer::class);
+        return Package::make('bare', __NAMESPACE__)->server(AcmeServer::class)
+            ->feature('api', config: 'routes.enabled', default: true)
+            ->feature('mcp', config: 'mcp.web.enabled', default: true);
     }
 
     public function register(): void
