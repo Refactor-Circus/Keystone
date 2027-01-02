@@ -11,7 +11,7 @@ use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
  *
  * Dispatched after the surrounding transaction commits, so a listener never
  * hears about work that was rolled back. An action that throws fires no
- * finished event. Listen to this interface to see every action finish.
+ * finished event, but an `ActionFailedEvent`. Listen to this interface to see every action finish.
  */
 interface ActionFinishedEvent extends ShouldDispatchAfterCommit
 {

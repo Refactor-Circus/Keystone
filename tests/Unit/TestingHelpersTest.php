@@ -123,7 +123,8 @@ it('lists the domain classes and the actions missing their events', function ():
 
     expect(Arch::domainNamespaces('RefactorCircus\\Keystone\\Tests\\Fixtures\\Acme', $domains, 'Models'))->toBe(['RefactorCircus\\Keystone\\Tests\\Fixtures\\Acme\\Domains\\Widget\\Models'])
         ->and(Arch::domainClasses('RefactorCircus\\Keystone\\Tests\\Fixtures\\Acme', $domains, 'Models'))->toBe([WidgetModel::class])
-        ->and(Arch::actionEventGaps($dir.'/Actions/*.php'))->toBe(['SilentAction' => ['starting', 'finished']]);
+        ->and(Arch::actionEventGaps($dir.'/Actions/*.php'))->toBe(['SilentAction' => ['starting', 'finished']])
+        ->and(Arch::actionEventGaps($dir.'/Actions/*.php', failed: true))->toBe(['SilentAction' => ['starting', 'finished', 'failed']]);
 });
 
 it('lists the models missing a lifecycle event', function (): void {

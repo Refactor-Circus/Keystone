@@ -4,6 +4,7 @@
 
 ### Added
 
+- `Contracts\ActionFailedEvent`, for the event an action fires when it throws after its starting event. It carries the exception, is dispatched at once rather than after commit, and the exception still reaches the caller. Dispatch it with `Events\DispatchesFailure`, which reports a listener's own exception instead of letting it hide the action's. `Arch::actionEventGaps($globs, failed: true)` also lists the actions without one; without the argument it checks what it did before.
 - Package features behind [Laravel Pennant](https://laravel.com/docs/pennant) flags, with config as the fallback. A package declares one with `Package::feature($name, config:, default:)` and asks with `Package::active($name)` or `activeFor($name, $user)`. With Pennant installed the flag `{key}.{name}` decides, starting at the config value; without it the config switch does. `Features\Features` holds the mechanism, including `registers()` and `guard()` for routes, and `loadFeatureRoutesFrom()` loads API routes behind one of the package's own features. A feature declared with `everyone: true` never differs per user, and its routes check it before any other middleware. Each package declares its own flags: Keystone defines none for it. Pennant stays optional. See "Features" in the README.
 - `loadApiRoutesFrom()` and `registerMcpServer()` ask the package's `api` and `mcp` features when it declares them. A package that does not keeps its config switches, as before. `Package::declares()` says whether it has a feature.
 
