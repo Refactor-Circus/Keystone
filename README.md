@@ -153,7 +153,8 @@ Given the file's path, it evaluates the file under a local and a non-local `APP_
 |---|---|
 | `Actions\Action` | `execute()` → `protected handle()` base for mutating logic |
 | `Data\Data`, `Data\Missing` | An Action's input as a typed, immutable object that validates itself (see below) |
-| `Contracts\ActionStartingEvent`, `ActionFinishedEvent`, `ModelLifecycleEvent` | The event contracts every package's events implement. Listen to one to hear every package. |
+| `Contracts\ActionStartingEvent`, `ActionFinishedEvent`, `ActionFailedEvent`, `ModelLifecycleEvent` | The event contracts every package's events implement. Listen to one to hear every package. An action that throws after its starting event fires a failed event, carrying the exception, at once (not after commit) and rethrows |
+| `Events\DispatchesFailure` | Dispatches a failed event in place of Laravel's `Dispatchable`: a listener that throws is reported, so the caller still gets the action's own exception |
 | `Contracts\ReadActionEvent` | Marks the events of an action that only reads (checking, searching); listeners such as an audit log may skip them whatever their names |
 | `Models\Concerns\DispatchesModelEvents` | Maps each Eloquent hook to `Domains\{Domain}\Events\{Entity}{Hook}Event` |
 | `Support\ServiceProvider` | Domain provider base: `loadApiRoutesFrom()` (into its own package's API group, or another package's), `keepMorphAliases()` |

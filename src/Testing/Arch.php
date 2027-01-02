@@ -6,6 +6,7 @@ namespace RefactorCircus\Keystone\Testing;
 
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
+use RefactorCircus\Keystone\Contracts\ActionFailedEvent;
 use RefactorCircus\Keystone\Contracts\ActionFinishedEvent;
 use RefactorCircus\Keystone\Contracts\ActionStartingEvent;
 use RefactorCircus\Keystone\Data\Data;
@@ -75,14 +76,17 @@ final class Arch
     /**
      * Actions that do not dispatch both a starting and a finished event,
      * with what each lacks, judged by the event classes each file imports and
-     * calls `::dispatch(` on.
+     * calls `::dispatch(` on. Pass `failed: true` to ask for a failed event
+     * as well.
      *
      * @param  string|array<int, string>  $globs
      * @return array<string, array<int, string>>
      */
-    public static function actionEventGaps(string|array $globs): array
+    public static function actionEventGaps(string|array $globs, bool $failed = false): array
     {
         $gaps = [];
+        $contracts = ['starting' => ActionStartingEvent::class, 'finished' => ActionFinishedEvent::class]
+            + ($failed ? ['failed' => ActionFailedEvent::class] : []);
 
         foreach (array_merge(...array_map(fn (string $glob): array => glob($glob) ?: [], (array) $globs)) as $path) {
             $source = (string) file_get_contents($path);
@@ -90,7 +94,7 @@ final class Arch
             $dispatched = array_filter($imports, fn (array $import): bool => str_contains($source, $import[2].'::dispatch('));
             $missing = [];
 
-            foreach (['starting' => ActionStartingEvent::class, 'finished' => ActionFinishedEvent::class] as $kind => $contract) {
+            foreach ($contracts as $kind => $contract) {
                 if (array_filter($dispatched, fn (array $import): bool => is_subclass_of($import[1], $contract)) === []) {
                     $missing[] = $kind;
                 }

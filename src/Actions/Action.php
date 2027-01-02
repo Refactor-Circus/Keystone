@@ -12,12 +12,15 @@ namespace RefactorCircus\Keystone\Actions;
  * entry point and keeps a place to hook cross-cutting behavior without
  * touching each action.
  *
- * Every action announces itself with a pair of events: `handle()` dispatches
- * a starting event (`DashboardCreatingActionEvent`, carrying the input)
+ * Every action announces itself with events: `handle()` dispatches a
+ * starting event (`DashboardCreatingActionEvent`, carrying the input)
  * before any work, and a finished event (`DashboardCreatedActionEvent`,
  * carrying the result) once the work succeeds. Finished events implement
  * `ActionFinishedEvent`, so they wait for the surrounding transaction to
- * commit and never fire for a write that was rolled back.
+ * commit and never fire for a write that was rolled back. An action that
+ * throws after its starting event dispatches a failed event
+ * (`DashboardCreatingFailedActionEvent`, carrying the input and the
+ * exception) and rethrows; failed events implement `ActionFailedEvent`.
  *
  * Resolve and invoke through the container rather than a static constructor:
  *
