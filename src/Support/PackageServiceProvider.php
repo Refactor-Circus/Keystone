@@ -81,9 +81,10 @@ abstract class PackageServiceProvider extends ServiceProvider
 
     /**
      * Serve the package's MCP server over HTTP and locally, as its `mcp`
-     * config key allows. Over HTTP it is the package's `mcp` feature, which
-     * falls back to `mcp.web.enabled` (on when absent): with Pennant the
-     * route is always there and answers 404 while the flag is off. The local
+     * config key allows. Over HTTP it is behind the package's `mcp` feature
+     * when the package declares one: with Pennant the route is always there
+     * and answers 404 while the flag is off. A package that declares none
+     * has no flag, and `mcp.web.enabled` (on when absent) decides. The local
      * server has no user and reads only `mcp.local.enabled` (off when
      * absent). Skipped when laravel/mcp is not installed.
      */
@@ -97,19 +98,16 @@ abstract class PackageServiceProvider extends ServiceProvider
 
         $config = $this->config();
 
-        if (! isset($package->features['mcp'])) {
-            $package->feature('mcp', config: 'mcp.web.enabled', default: true);
-        }
-
         $features = $this->app->make(Features::class);
+        $names = $package->declares('mcp') ? [$package->key.'.mcp'] : [];
 
-        if ($features->registers($package->key.'.mcp')) {
+        if ($names === [] ? $package->flag('mcp.web.enabled', true) : $features->registers($names[0])) {
             /** @var array<int, string> $middleware */
             $middleware = (array) $config->get($package->configKey('mcp.web.middleware'), ['api', 'auth:api']);
             $route = $config->get($package->configKey('mcp.web.route'));
 
             Mcp::web(is_string($route) ? $route : 'mcp/'.$package->key, $package->server)
-                ->middleware($features->guard($middleware, [$package->key.'.mcp']));
+                ->middleware($features->guard($middleware, $names));
         }
 
         if ($package->flag('mcp.local.enabled', false)) {

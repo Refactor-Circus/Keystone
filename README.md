@@ -94,6 +94,8 @@ A package declares each feature that can be turned on and off on its definition,
 ```php
 return Package::make('showroom', 'RefactorCircus\Showroom')
     ->server(ShowroomServer::class)
+    ->feature('api', config: 'routes.enabled', default: true)
+    ->feature('mcp', config: 'mcp.web.enabled', default: true)
     ->feature('transfers', config: 'transfers.enabled', default: true);
 ```
 
@@ -106,7 +108,7 @@ $package->activeFor('transfers', $user);    // one user; null asks the value for
 
 With [Laravel Pennant](https://laravel.com/docs/pennant) installed, the flag `showroom.transfers` decides. Without it, `showroom.transfers.enabled` does. Packages never use Pennant themselves, and Keystone does not require it.
 
-Every package gets two features with no code of its own: `{key}.api`, its JSON API (`routes.enabled`), and `{key}.mcp`, its web MCP server (`mcp.web.enabled`).
+Each package holds its own flags. Keystone defines none for it and only checks the ones the package declares. Two names are read by Keystone's providers: `api`, asked by `loadApiRoutesFrom()`, and `mcp`, asked by `registerMcpServer()`. A package that declares neither has no flag for them, and its `routes.enabled` and `mcp.web.enabled` config decide. A package that extends others asks `$package->declares('name')` before it reads their feature, and falls back to their config.
 
 With Pennant:
 
@@ -114,7 +116,7 @@ With Pennant:
 - `Feature::for(null)->activate('showroom.api')` sets the value for everyone, and `Feature::for($user)->activate('showroom.api')` one user's. A user without a value of their own takes the one for everyone.
 - Pennant's `database` driver stores a user's copy the first time they are checked, and that copy no longer follows. To move those users too, also call `Feature::activateForEveryone('showroom.api')`, which changes only values already stored. A driver that stores only values that differ from everyone's needs no second call.
 - Define the flag yourself (`Feature::define('showroom.transfers', ...)` in a provider's `boot()`, or a feature class with that `$name`) to decide it your own way. Keystone keeps your definition.
-- Routes and web MCP servers are always registered, and answer 404 while their flag is off for the caller. The check runs after the package's own middleware, so a guest still gets a 401 from `auth:api`. A feature declared with `everyone: true` is checked before it instead.
+- The routes of a declared feature, web MCP servers included, are always registered, and answer 404 while their flag is off for the caller. The check runs after the package's own middleware, so a guest still gets a 401 from `auth:api`. A feature declared with `everyone: true` is checked before it instead.
 - Run Pennant's migration before serving requests when its store is the database.
 
 Put a package's routes behind one of its own features as well as `api` with `loadFeatureRoutesFrom('transfers', $routes)`. For a route outside that group, ask `Features::registers('showroom.transfers')` whether to register it and give it `Features::guard($middleware, ['showroom.transfers'])`. Without Pennant that is the config switch and the middleware unchanged.

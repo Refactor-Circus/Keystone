@@ -86,9 +86,11 @@ final class Package
      *
      *     ->feature('transfers', config: 'transfers.enabled', default: true)
      *
-     * `loadApiRoutesFrom()` and `registerMcpServer()` declare `api` and `mcp`
-     * themselves. Keep a security setting, such as `authorization.enabled`, a
-     * plain config switch.
+     * Each package declares its own, and only its own: nothing declares a
+     * feature for another package. `loadApiRoutesFrom()` and
+     * `registerMcpServer()` ask the features named `api` and `mcp`. Keep a
+     * security setting, such as `authorization.enabled`, a plain config
+     * switch.
      *
      * Pass `everyone: true` for a feature that cannot differ per user, such
      * as a public API: it always takes the value for everyone, and its routes
@@ -106,6 +108,15 @@ final class Package
         $this->features[$name] = ['config' => $config, 'default' => $default, 'everyone' => $everyone, 'strict' => $strict];
 
         return $this;
+    }
+
+    /**
+     * Whether the package declared the feature, for a package that extends
+     * others and reads a feature they may not have.
+     */
+    public function declares(string $feature): bool
+    {
+        return isset($this->features[$feature]);
     }
 
     /**

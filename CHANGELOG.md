@@ -4,12 +4,12 @@
 
 ### Added
 
-- Package features behind [Laravel Pennant](https://laravel.com/docs/pennant) flags, with config as the fallback. A package declares one with `Package::feature($name, config:, default:)` and asks with `Package::active($name)` or `activeFor($name, $user)`. With Pennant installed the flag `{key}.{name}` decides, starting at the config value; without it the config switch does. `Features\Features` holds the mechanism, including `registers()` and `guard()` for routes, and `loadFeatureRoutesFrom()` loads API routes behind one of the package's own features. A feature declared with `everyone: true` never differs per user, and its routes check it before any other middleware. Pennant stays optional. See "Features" in the README.
-- Every package's JSON API and web MCP server are features, `{key}.api` and `{key}.mcp`, with no change in the package.
+- Package features behind [Laravel Pennant](https://laravel.com/docs/pennant) flags, with config as the fallback. A package declares one with `Package::feature($name, config:, default:)` and asks with `Package::active($name)` or `activeFor($name, $user)`. With Pennant installed the flag `{key}.{name}` decides, starting at the config value; without it the config switch does. `Features\Features` holds the mechanism, including `registers()` and `guard()` for routes, and `loadFeatureRoutesFrom()` loads API routes behind one of the package's own features. A feature declared with `everyone: true` never differs per user, and its routes check it before any other middleware. Each package declares its own flags: Keystone defines none for it. Pennant stays optional. See "Features" in the README.
+- `loadApiRoutesFrom()` and `registerMcpServer()` ask the package's `api` and `mcp` features when it declares them. A package that does not keeps its config switches, as before. `Package::declares()` says whether it has a feature.
 
 ### Changed
 
-- With Pennant installed, `loadApiRoutesFrom()` and `registerMcpServer()` always register their routes, which answer 404 while the flag is off. A flag starts at `routes.enabled` or `mcp.web.enabled`, so nothing opens or closes on upgrade, but once Pennant has stored it, change the flag and not the config. Run Pennant's migration and rebuild the route cache when upgrading. Without Pennant nothing changes.
+- With Pennant installed, the routes of a declared feature are always registered, and answer 404 while the flag is off. A flag starts at `routes.enabled` or `mcp.web.enabled`, so nothing opens or closes on upgrade, but once Pennant has stored it, change the flag and not the config. Run Pennant's migration and rebuild the route cache when upgrading such a package. Without Pennant nothing changes.
 - `dev-main` is now aliased to `4.1.x-dev`, so packages can require `^4.1` while developing against `main`.
 
 ## [v4.0.1](https://github.com/Refactor-Circus/Keystone/compare/v4.0.0...v4.0.1) - 2026-12-30

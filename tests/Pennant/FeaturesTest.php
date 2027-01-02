@@ -11,6 +11,7 @@ use RefactorCircus\Keystone\Packages\Package;
 use RefactorCircus\Keystone\Packages\PackageRegistry;
 use RefactorCircus\Keystone\Support\ServiceProvider;
 use RefactorCircus\Keystone\Tests\Fixtures\Bare\BareServiceProvider;
+use RefactorCircus\Keystone\Tests\Fixtures\Unflagged\UnflaggedServiceProvider;
 
 function flaggedPackage(): Package
 {
@@ -192,7 +193,9 @@ it('runs none of a closed public route\'s middleware', function (): void {
 
 it('puts routes behind a feature of the package as well as its api', function (): void {
     $package = app(PackageRegistry::class)->register(
-        Package::make('flagged', 'Flagged')->feature('exports', config: 'exports.enabled', default: true),
+        Package::make('flagged', 'Flagged')
+            ->feature('api', config: 'routes.enabled', default: true)
+            ->feature('exports', config: 'exports.enabled', default: true),
     );
     config()->set('flagged.routes.middleware', ['api']);
 
@@ -213,3 +216,23 @@ it('puts routes behind a feature of the package as well as its api', function ()
     Feature::for(null)->deactivate('flagged.api');
     $this->getJson('/flagged/exports')->assertNotFound();
 });
+
+it('defines no flag for a package that declares none, and leaves its config in charge', function (bool $enabled): void {
+    config()->set('unflagged', [
+        'routes' => ['enabled' => $enabled, 'middleware' => ['api']],
+        'mcp' => ['web' => ['enabled' => $enabled, 'middleware' => ['api']]],
+    ]);
+
+    app()->register(UnflaggedServiceProvider::class);
+    app(Features::class)->defineAll();
+    app('router')->getRoutes()->refreshNameLookups();
+
+    expect(app(PackageRegistry::class)->get('unflagged')->declares('api'))->toBeFalse()
+        ->and(array_filter(Feature::defined(), fn (string $flag): bool => str_starts_with($flag, 'unflagged')))->toBe([])
+        ->and(Route::has('unflagged.ping'))->toBe($enabled)
+        ->and(app(Registrar::class)->getWebServer('mcp/unflagged') !== null)->toBe($enabled);
+
+    if ($enabled) {
+        expect(Route::getRoutes()->getByName('unflagged.ping')?->gatherMiddleware())->toBe(['api']);
+    }
+})->with([true, false]);

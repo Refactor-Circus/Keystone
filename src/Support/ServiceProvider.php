@@ -36,11 +36,12 @@ abstract class ServiceProvider extends BaseServiceProvider
      * Load a routes file, or a closure declaring routes, inside a package's
      * JSON API route group: this provider's own package, or the one given,
      * so a provider can add a route to another package (or, through
-     * `PackageRegistry::each()`, to every package). The routes are that
-     * package's `api` feature, which falls back to its `routes.enabled`
-     * config key (on when absent): with Pennant they always load and answer
-     * 404 while the flag is off, without it nothing loads while the key is
-     * off. Nothing loads while routes are cached. The group takes the package's `routePrefix()`,
+     * `PackageRegistry::each()`, to every package). The routes are
+     * behind that package's `api` feature when it declares one: with Pennant
+     * they always load and answer 404 while the flag is off. A package that
+     * declares none has no flag, and nothing loads while its `routes.enabled`
+     * config key is off (it is on when absent). Nothing loads while routes
+     * are cached. The group takes the package's `routePrefix()`,
      * `routeMiddleware()` and its `{key}.` name prefix.
      *
      * Routes load once, when this is called: a package registered after
@@ -63,17 +64,17 @@ abstract class ServiceProvider extends BaseServiceProvider
     }
 
     /**
-     * @param  list<string>  $names  full names, besides the package's `api`
+     * @param  list<string>  $names  full names, besides the package's `api`, if it has one
      */
     private function loadRoutesBehind(array $names, string|Closure $routes, Package $package): void
     {
-        if (! isset($package->features['api'])) {
-            $package->feature('api', config: 'routes.enabled', default: true);
-        }
-
         $features = $this->app->make(Features::class);
 
-        $names = [$package->key.'.api', ...$names];
+        if ($package->declares('api')) {
+            $names = [$package->key.'.api', ...$names];
+        } elseif (! $package->flag('routes.enabled', true)) {
+            return;
+        }
 
         if (! array_all($names, $features->registers(...)) || $this->routesAreCached()) {
             return;
