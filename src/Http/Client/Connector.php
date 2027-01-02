@@ -71,7 +71,7 @@ abstract class Connector extends SaloonConnector
     }
 
     /**
-     * The service's name in logs and rate limits, such as `d365`.
+     * The service's name in logs and rate limits, such as `depot`.
      */
     abstract public function name(): string;
 
