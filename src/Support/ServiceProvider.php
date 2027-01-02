@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider as BaseServiceProvider;
+use RefactorCircus\Keystone\Features\Features;
 use RefactorCircus\Keystone\Packages\Package;
 use RefactorCircus\Keystone\Packages\PackageRegistry;
 
@@ -35,9 +36,11 @@ abstract class ServiceProvider extends BaseServiceProvider
      * Load a routes file, or a closure declaring routes, inside a package's
      * JSON API route group: this provider's own package, or the one given,
      * so a provider can add a route to another package (or, through
-     * `PackageRegistry::each()`, to every package). Nothing loads while that
-     * package's `routes.enabled` config key is off (it is on when absent) or
-     * routes are cached. The group takes the package's `routePrefix()`,
+     * `PackageRegistry::each()`, to every package). The routes are that
+     * package's `api` feature, which falls back to its `routes.enabled`
+     * config key (on when absent): with Pennant they always load and answer
+     * 404 while the flag is off, without it nothing loads while the key is
+     * off. Nothing loads while routes are cached. The group takes the package's `routePrefix()`,
      * `routeMiddleware()` and its `{key}.` name prefix.
      *
      * Routes load once, when this is called: a package registered after
@@ -47,12 +50,18 @@ abstract class ServiceProvider extends BaseServiceProvider
     {
         $package ??= $this->package();
 
-        if (! $package->flag('routes.enabled', true) || $this->routesAreCached()) {
+        if (! isset($package->features['api'])) {
+            $package->feature('api', config: 'routes.enabled', default: true);
+        }
+
+        $features = $this->app->make(Features::class);
+
+        if (! $features->registers($package->key.'.api') || $this->routesAreCached()) {
             return;
         }
 
         Route::prefix($package->routePrefix())
-            ->middleware($package->routeMiddleware())
+            ->middleware([...$package->routeMiddleware(), ...$features->middleware($package->key.'.api')])
             ->name($package->key.'.')
             ->group($routes);
     }

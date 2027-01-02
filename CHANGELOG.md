@@ -2,6 +2,15 @@
 
 ## [Unreleased](https://github.com/Refactor-Circus/Keystone/compare/v4.0.1...HEAD)
 
+### Added
+
+- Package features behind [Laravel Pennant](https://laravel.com/docs/pennant) flags, with config as the fallback. A package declares one with `Package::feature($name, config:, default:)` and asks with `Package::active($name)` or `activeFor($name, $user)`. With Pennant installed the flag `{key}.{name}` decides, starting at the config value; without it the config switch does. `Features\Features` holds the mechanism, including `registers()` and `middleware()` for routes. Pennant stays optional. See "Features" in the README.
+- Every package's JSON API and web MCP server are features, `{key}.api` and `{key}.mcp`, with no change in the package.
+
+### Changed
+
+- With Pennant installed, `loadApiRoutesFrom()` and `registerMcpServer()` always register their routes, which answer 404 while the flag is off. A flag starts at `routes.enabled` or `mcp.web.enabled`, so nothing opens or closes on upgrade, but once Pennant has stored it, change the flag and not the config. Run Pennant's migration and rebuild the route cache when upgrading. Without Pennant nothing changes.
+
 ## [v4.0.1](https://github.com/Refactor-Circus/Keystone/compare/v4.0.0...v4.0.1) - 2026-12-30
 
 Released as v4.0.1, a patch release with no change for consumers.

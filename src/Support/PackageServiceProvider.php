@@ -12,6 +12,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Laravel\Mcp\Facades\Mcp;
+use RefactorCircus\Keystone\Features\Features;
 use RefactorCircus\Keystone\KeystoneServiceProvider;
 use RefactorCircus\Keystone\Packages\Package;
 use RefactorCircus\Keystone\Packages\PackageRegistry;
@@ -79,9 +80,12 @@ abstract class PackageServiceProvider extends ServiceProvider
     }
 
     /**
-     * Serve the package's MCP server over HTTP (`mcp.web.enabled`, on when
-     * absent) and locally (`mcp.local.enabled`, off when absent), as its `mcp`
-     * config key allows. Skipped when laravel/mcp is not installed.
+     * Serve the package's MCP server over HTTP and locally, as its `mcp`
+     * config key allows. Over HTTP it is the package's `mcp` feature, which
+     * falls back to `mcp.web.enabled` (on when absent): with Pennant the
+     * route is always there and answers 404 while the flag is off. The local
+     * server has no user and reads only `mcp.local.enabled` (off when
+     * absent). Skipped when laravel/mcp is not installed.
      */
     protected function registerMcpServer(): void
     {
@@ -93,13 +97,19 @@ abstract class PackageServiceProvider extends ServiceProvider
 
         $config = $this->config();
 
-        if ($package->flag('mcp.web.enabled', true)) {
+        if (! isset($package->features['mcp'])) {
+            $package->feature('mcp', config: 'mcp.web.enabled', default: true);
+        }
+
+        $features = $this->app->make(Features::class);
+
+        if ($features->registers($package->key.'.mcp')) {
             /** @var array<int, string> $middleware */
             $middleware = (array) $config->get($package->configKey('mcp.web.middleware'), ['api', 'auth:api']);
             $route = $config->get($package->configKey('mcp.web.route'));
 
             Mcp::web(is_string($route) ? $route : 'mcp/'.$package->key, $package->server)
-                ->middleware($middleware);
+                ->middleware([...$middleware, ...$features->middleware($package->key.'.mcp')]);
         }
 
         if ($package->flag('mcp.local.enabled', false)) {

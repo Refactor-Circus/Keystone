@@ -87,6 +87,40 @@ Keystone reads every switch as a boolean (env strings such as `"false"` read as 
 
 Read it with `Package::authorizes()` (from a provider, `$this->authorizes()`; from domain code, `app(PackageRegistry::class)->get('showroom')->authorizes()`), which `Authorizer`, the request bases and the MCP bases already use. It also reads a plain `'authorization' => false` from a config published before v2.1, and falls back to the package definition's `authorization()` (true unless the package passes false) when the config says nothing.
 
+### Features
+
+A package declares each feature that can be turned on and off on its definition, with the config switch it falls back to:
+
+```php
+return Package::make('showroom', 'RefactorCircus\Showroom')
+    ->server(ShowroomServer::class)
+    ->feature('transfers', config: 'transfers.enabled', default: true);
+```
+
+and asks for it where the feature starts:
+
+```php
+$package->active('transfers');              // the signed-in user, or everyone when no one is signed in
+$package->activeFor('transfers', $user);    // one user; null asks the value for everyone
+```
+
+With [Laravel Pennant](https://laravel.com/docs/pennant) installed, the flag `showroom.transfers` decides. Without it, `showroom.transfers.enabled` does. Packages never use Pennant themselves, and Keystone does not require it.
+
+Every package gets two features with no code of its own: `{key}.api`, its JSON API (`routes.enabled`), and `{key}.mcp`, its web MCP server (`mcp.web.enabled`).
+
+With Pennant:
+
+- The config switch is only the flag's starting value. Pennant stores a flag the first time it is checked, and from then on **changing the config or its env variable does not move it**: change the flag, or forget the stored value with `php artisan pennant:purge showroom.api`.
+- `Feature::for(null)->activate('showroom.api')` sets the value for everyone, and `Feature::for($user)->activate('showroom.api')` one user's. A user without a value of their own takes the one for everyone.
+- Pennant's `database` driver stores a user's copy the first time they are checked, and that copy no longer follows. To move those users too, also call `Feature::activateForEveryone('showroom.api')`, which changes only values already stored. A driver that stores only values that differ from everyone's needs no second call.
+- Define the flag yourself (`Feature::define('showroom.transfers', ...)` in a provider's `boot()`, or a feature class with that `$name`) to decide it your own way. Keystone keeps your definition.
+- Routes and web MCP servers are always registered, and answer 404 while their flag is off for the caller. The check runs after the package's own middleware, so a guest still gets a 401 from `auth:api`.
+- Run Pennant's migration before serving requests when its store is the database.
+
+For a route or anything else wired up once at boot, ask `Features::registers('showroom.transfers')` whether to register it and add `Features::middleware('showroom.transfers')` after the middleware that signs the user in. Without Pennant that is the config switch and no middleware.
+
+A feature says whether something exists; permissions still decide who may use it. Keep security and infrastructure settings (`authorization.enabled`, the local MCP server, caches, logging) plain config switches read with `Package::flag()`: a flag must not be able to turn a check off.
+
 ### Checking the shape
 
 Every package checks its shipped config from a test:
@@ -113,6 +147,7 @@ Given the file's path, it evaluates the file under a local and a non-local `APP_
 | `Support\ServiceProvider` | Domain provider base: `loadApiRoutesFrom()` (into its own package's API group, or another package's), `keepMorphAliases()` |
 | `Support\PackageServiceProvider` | Main provider base, as above |
 | `Packages\Package`, `Packages\PackageRegistry` | A package's definition and config switches, and every installed package by key, found by namespace or walked with `each()` |
+| `Features\Features` | Whether a package's feature is on: its Pennant flag, or its config switch without Pennant (see [Features](#features)) |
 | `Auth\Authorizer` | The `authorization.enabled` switch (`Package::authorizes()`), Gate checks on models (`can()`) and named abilities in a scope (`allows()`) |
 | `Authorization\Contracts\Permissions`, `Roles`, `Scope` | The authorization contract a role store implements, with a Gate fallback (see below) |
 | `Http\Requests\Request` | FormRequest with `persist()`, `actor()`, `allows()`, `allowsEach()`; guests get 401, others 403 |
@@ -244,7 +279,7 @@ A package can add to every other package from the outside, without any of them n
 
 - `PackageRegistry::each($callback)` calls `$callback(Package $package)` for every package already registered, in registration order, then once for each package registered later under a new key. Callbacks run in the order they were added. Registering a package again under an existing key replaces it without calling them again.
 - `Package::routePrefix()` (`routes.prefix`, else the key; `''` mounts at the root), `Package::routeMiddleware()` (`routes.middleware` when it is a list of strings, else `api`, `auth:api`) and `Package::tools()` (the class strings in the package server's `TOOLS`, else `[]`) describe a package to code outside it.
-- `loadApiRoutesFrom($routes, $package)` on `Support\ServiceProvider` loads routes into another package's API group: its `routePrefix()`, its `routeMiddleware()` and its `{key}.` name prefix. Nothing loads while that package's `routes.enabled` is off or routes are cached, and a package registered after routes are loaded or cached gets none from that call. Without `$package` it loads into the provider's own package, as before.
+- `loadApiRoutesFrom($routes, $package)` on `Support\ServiceProvider` loads routes into another package's API group: its `routePrefix()`, its `routeMiddleware()` and its `{key}.` name prefix. Nothing loads while that package's `routes.enabled` is off (with Pennant, the routes load and its `{key}.api` flag guards them) or routes are cached, and a package registered after routes are loaded or cached gets none from that call. Without `$package` it loads into the provider's own package, as before.
 - `Mcp\McpHooks`, one shared instance, which changes text, never capabilities:
   - `instructions(fn (Package $package): ?string)`: the first non-null answer, in registration order, replaces the server's declared instructions.
   - `description(fn (Tool $tool, Package $package): ?string)`: the first non-null answer, in registration order, replaces a Keystone `Mcp\Tool`'s declared description.
