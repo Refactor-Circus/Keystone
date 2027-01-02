@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Route;
 use RefactorCircus\Keystone\Features\Features;
 use RefactorCircus\Keystone\Packages\Package;
 use RefactorCircus\Keystone\Packages\PackageRegistry;
+use RefactorCircus\Keystone\Support\ServiceProvider;
 use RefactorCircus\Keystone\Tests\Fixtures\Bare\BareRoutesForAcmeServiceProvider;
 use RefactorCircus\Keystone\Tests\Fixtures\Bare\BareServiceProvider;
 
@@ -67,3 +68,22 @@ it('keeps an api feature declared with another switch', function (): void {
     expect(Route::has('bare.ping'))->toBeTrue()
         ->and(Route::has('acme.history'))->toBeFalse();
 });
+
+it('leaves routes of a feature that is off unregistered without Pennant', function (bool $enabled): void {
+    $package = app(PackageRegistry::class)->register(
+        Package::make('plain', 'Plain')->feature('exports', config: 'exports.enabled', default: $enabled),
+    );
+    config()->set('plain.routes.middleware', ['api']);
+
+    (new class(app()) extends ServiceProvider
+    {
+        public function load(Package $package): void
+        {
+            $this->loadApiRoutesFrom(fn () => Route::get('exports', fn (): string => 'ok')->name('exports'), $package, feature: 'exports');
+        }
+    })->load($package);
+    app('router')->getRoutes()->refreshNameLookups();
+
+    expect(Route::has('plain.exports'))->toBe($enabled)
+        ->and(app(Features::class)->guard(['api'], ['plain.exports']))->toBe(['api']);
+})->with([true, false]);

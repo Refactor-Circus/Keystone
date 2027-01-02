@@ -9,6 +9,7 @@ use Laravel\Pennant\Feature;
 use RefactorCircus\Keystone\Features\Features;
 use RefactorCircus\Keystone\Packages\Package;
 use RefactorCircus\Keystone\Packages\PackageRegistry;
+use RefactorCircus\Keystone\Support\ServiceProvider;
 use RefactorCircus\Keystone\Tests\Fixtures\Bare\BareServiceProvider;
 
 function flaggedPackage(): Package
@@ -135,4 +136,80 @@ it('checks the flag after the middleware that signs the user in', function (): v
     $middleware = Route::getRoutes()->getByName('bare.ping')?->gatherMiddleware() ?? [];
 
     expect($middleware)->toBe(['api', 'auth:api', ...app(Features::class)->middleware('bare.api')]);
+});
+
+it('ignores a user\'s own value for a feature that is for everyone', function (): void {
+    $package = app(PackageRegistry::class)->register(
+        Package::make('flagged', 'Flagged')->feature('exports', config: 'exports.enabled', default: false, everyone: true),
+    );
+    app(Features::class)->defineAll();
+
+    Feature::for(flagUser(1))->activate('flagged.exports');
+
+    expect($package->activeFor('exports', flagUser(1)))->toBeFalse();
+
+    Feature::for(null)->activate('flagged.exports');
+
+    expect($package->activeFor('exports', flagUser(1)))->toBeTrue();
+});
+
+it('checks a feature for everyone before the other middleware, and one per user after it', function (): void {
+    app(PackageRegistry::class)->register(Package::make('flagged', 'Flagged')
+        ->feature('api', config: 'routes.enabled', default: true, everyone: true)
+        ->feature('exports', config: 'exports.enabled', default: true));
+
+    $features = app(Features::class);
+
+    expect($features->guard(['api', 'auth:api'], ['flagged.exports', 'flagged.api']))->toBe([
+        ...$features->middleware('flagged.api'),
+        'api',
+        'auth:api',
+        ...$features->middleware('flagged.exports'),
+    ]);
+});
+
+it('runs none of a closed public route\'s middleware', function (): void {
+    $ran = false;
+    $package = app(PackageRegistry::class)->register(
+        Package::make('flagged', 'Flagged')->feature('api', config: 'routes.enabled', default: false, everyone: true),
+    );
+
+    Route::aliasMiddleware('work', function (mixed $request, Closure $next) use (&$ran): mixed {
+        $ran = true;
+
+        return $next($request);
+    });
+    Route::get('flagged', fn (): string => 'ok')->middleware(app(Features::class)->guard(['work'], ['flagged.api']));
+
+    $this->getJson('/flagged')->assertNotFound();
+    expect($ran)->toBeFalse();
+
+    Feature::for(null)->activate('flagged.api');
+
+    $this->getJson('/flagged')->assertOk();
+    expect($ran)->toBeTrue()->and($package->active('api'))->toBeTrue();
+});
+
+it('puts routes behind a feature of the package as well as its api', function (): void {
+    $package = app(PackageRegistry::class)->register(
+        Package::make('flagged', 'Flagged')->feature('exports', config: 'exports.enabled', default: true),
+    );
+    config()->set('flagged.routes.middleware', ['api']);
+
+    (new class(app()) extends ServiceProvider
+    {
+        public function load(Package $package): void
+        {
+            $this->loadApiRoutesFrom(fn () => Route::get('exports', fn (): string => 'ok'), $package, feature: 'exports');
+        }
+    })->load($package);
+
+    $this->getJson('/flagged/exports')->assertOk();
+
+    Feature::for(null)->deactivate('flagged.exports');
+    $this->getJson('/flagged/exports')->assertNotFound();
+
+    Feature::for(null)->activate('flagged.exports');
+    Feature::for(null)->deactivate('flagged.api');
+    $this->getJson('/flagged/exports')->assertNotFound();
 });

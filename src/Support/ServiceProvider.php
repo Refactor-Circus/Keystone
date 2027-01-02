@@ -43,10 +43,13 @@ abstract class ServiceProvider extends BaseServiceProvider
      * off. Nothing loads while routes are cached. The group takes the package's `routePrefix()`,
      * `routeMiddleware()` and its `{key}.` name prefix.
      *
+     * Name a feature the package declared, such as `transfers`, to put the
+     * routes behind that one as well.
+     *
      * Routes load once, when this is called: a package registered after
      * routes are loaded or cached gets none from that call.
      */
-    protected function loadApiRoutesFrom(string|Closure $routes, ?Package $package = null): void
+    protected function loadApiRoutesFrom(string|Closure $routes, ?Package $package = null, ?string $feature = null): void
     {
         $package ??= $this->package();
 
@@ -56,12 +59,14 @@ abstract class ServiceProvider extends BaseServiceProvider
 
         $features = $this->app->make(Features::class);
 
-        if (! $features->registers($package->key.'.api') || $this->routesAreCached()) {
+        $names = [$package->key.'.api', ...$feature === null ? [] : [$package->key.'.'.$feature]];
+
+        if (! array_all($names, $features->registers(...)) || $this->routesAreCached()) {
             return;
         }
 
         Route::prefix($package->routePrefix())
-            ->middleware([...$package->routeMiddleware(), ...$features->middleware($package->key.'.api')])
+            ->middleware($features->guard($package->routeMiddleware(), $names))
             ->name($package->key.'.')
             ->group($routes);
     }

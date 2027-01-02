@@ -109,7 +109,7 @@ abstract class PackageServiceProvider extends ServiceProvider
             $route = $config->get($package->configKey('mcp.web.route'));
 
             Mcp::web(is_string($route) ? $route : 'mcp/'.$package->key, $package->server)
-                ->middleware([...$middleware, ...$features->middleware($package->key.'.mcp')]);
+                ->middleware($features->guard($middleware, [$package->key.'.mcp']));
         }
 
         if ($package->flag('mcp.local.enabled', false)) {

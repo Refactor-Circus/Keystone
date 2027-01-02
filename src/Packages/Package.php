@@ -44,7 +44,7 @@ final class Package
      * The features the package declares, each with the config switch it
      * falls back to.
      *
-     * @var array<string, array{config: string, default: bool}>
+     * @var array<string, array{config: string, default: bool, everyone: bool}>
      */
     public private(set) array $features = [];
 
@@ -89,14 +89,18 @@ final class Package
      * `loadApiRoutesFrom()` and `registerMcpServer()` declare `api` and `mcp`
      * themselves. Keep a security setting, such as `authorization.enabled`, a
      * plain config switch.
+     *
+     * Pass `everyone: true` for a feature that cannot differ per user, such
+     * as a public API: it always takes the value for everyone, and its routes
+     * check it before any other middleware runs.
      */
-    public function feature(string $name, string $config, bool $default): self
+    public function feature(string $name, string $config, bool $default, bool $everyone = false): self
     {
         if (preg_match('/^[a-z0-9]+([.-][a-z0-9]+)*$/', $name) !== 1) {
             throw new InvalidArgumentException("The feature name [{$name}] must be lowercase words joined by dots or hyphens.");
         }
 
-        $this->features[$name] = ['config' => $config, 'default' => $default];
+        $this->features[$name] = ['config' => $config, 'default' => $default, 'everyone' => $everyone];
 
         return $this;
     }

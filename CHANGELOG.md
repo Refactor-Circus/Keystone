@@ -4,7 +4,7 @@
 
 ### Added
 
-- Package features behind [Laravel Pennant](https://laravel.com/docs/pennant) flags, with config as the fallback. A package declares one with `Package::feature($name, config:, default:)` and asks with `Package::active($name)` or `activeFor($name, $user)`. With Pennant installed the flag `{key}.{name}` decides, starting at the config value; without it the config switch does. `Features\Features` holds the mechanism, including `registers()` and `middleware()` for routes. Pennant stays optional. See "Features" in the README.
+- Package features behind [Laravel Pennant](https://laravel.com/docs/pennant) flags, with config as the fallback. A package declares one with `Package::feature($name, config:, default:)` and asks with `Package::active($name)` or `activeFor($name, $user)`. With Pennant installed the flag `{key}.{name}` decides, starting at the config value; without it the config switch does. `Features\Features` holds the mechanism, including `registers()` and `guard()` for routes, and `loadApiRoutesFrom()` takes a `feature:` of the package's own. A feature declared with `everyone: true` never differs per user, and its routes check it before any other middleware. Pennant stays optional. See "Features" in the README.
 - Every package's JSON API and web MCP server are features, `{key}.api` and `{key}.mcp`, with no change in the package.
 
 ### Changed

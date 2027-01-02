@@ -11,6 +11,7 @@ use Laravel\Pennant\Contracts\FeatureScopeable;
 use Laravel\Pennant\Contracts\FeatureScopeSerializeable;
 use Laravel\Pennant\FeatureManager;
 use RefactorCircus\Keystone\Features\Http\EnsureFeatureIsActive;
+use RefactorCircus\Keystone\Packages\Package;
 use RefactorCircus\Keystone\Packages\PackageRegistry;
 use RefactorCircus\Keystone\Support\Surface;
 
@@ -55,7 +56,8 @@ final class Features
 
     /**
      * Whether the feature is on for the user. Null, or a user Pennant cannot
-     * hold a value for, asks the value for everyone.
+     * hold a value for, asks the value for everyone, as does a feature
+     * declared with `everyone: true`.
      */
     public function activeFor(string $name, mixed $user): bool
     {
@@ -67,13 +69,13 @@ final class Features
 
         $this->define($name);
 
-        return $this->pennant()->for($this->scope($user))->active($name);
+        return $this->pennant()->for($this->isForEveryone($name) ? null : $this->scope($user))->active($name);
     }
 
     /**
      * Whether to register something that is wired up once, such as a route:
      * always with Pennant, whose flag can change at any time and differ per
-     * user, so `middleware()` must guard it; otherwise the config switch.
+     * user, so `guard()` must cover it; otherwise the config switch.
      */
     public function registers(string $name): bool
     {
@@ -83,10 +85,32 @@ final class Features
     }
 
     /**
-     * The middleware that answers 404 while the feature is off, for routes
-     * registered because of `registers()`. Put it after the middleware that
-     * signs the user in. Empty without Pennant, where a route whose feature
-     * is off is never registered.
+     * A route's middleware with the checks that answer 404 while one of the
+     * features is off, for routes registered because of `registers()`. A
+     * feature that may differ per user is checked last, once the user is
+     * signed in. One declared with `everyone: true` is checked first, so a
+     * closed public route does no work at all.
+     *
+     * @param  array<array-key, string>  $middleware
+     * @param  list<string>  $names
+     * @return list<string>
+     */
+    public function guard(array $middleware, array $names): array
+    {
+        $first = array_values(array_filter($names, $this->isForEveryone(...)));
+        $last = array_values(array_diff($names, $first));
+
+        return [
+            ...array_merge(...array_map($this->middleware(...), $first)),
+            ...array_values($middleware),
+            ...array_merge(...array_map($this->middleware(...), $last)),
+        ];
+    }
+
+    /**
+     * The middleware that answers 404 while the feature is off. Prefer
+     * `guard()`, which also puts it in the right place. Empty without
+     * Pennant, where a route whose feature is off is never registered.
      *
      * @return list<string>
      */
@@ -144,6 +168,23 @@ final class Features
 
     private function configured(string $name): bool
     {
+        [$package, $feature] = $this->find($name);
+
+        return $package->configuredFeature($feature);
+    }
+
+    private function isForEveryone(string $name): bool
+    {
+        [$package, $feature] = $this->find($name);
+
+        return $package->features[$feature]['everyone'];
+    }
+
+    /**
+     * @return array{Package, string}
+     */
+    private function find(string $name): array
+    {
         [$key, $feature] = array_pad(explode('.', $name, 2), 2, '');
 
         $package = $this->packages->find($key);
@@ -152,7 +193,7 @@ final class Features
             throw new InvalidArgumentException("No registered package declares the feature [{$name}].");
         }
 
-        return $package->configuredFeature($feature);
+        return [$package, $feature];
     }
 
     private function scope(mixed $user): mixed

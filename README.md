@@ -114,10 +114,18 @@ With Pennant:
 - `Feature::for(null)->activate('showroom.api')` sets the value for everyone, and `Feature::for($user)->activate('showroom.api')` one user's. A user without a value of their own takes the one for everyone.
 - Pennant's `database` driver stores a user's copy the first time they are checked, and that copy no longer follows. To move those users too, also call `Feature::activateForEveryone('showroom.api')`, which changes only values already stored. A driver that stores only values that differ from everyone's needs no second call.
 - Define the flag yourself (`Feature::define('showroom.transfers', ...)` in a provider's `boot()`, or a feature class with that `$name`) to decide it your own way. Keystone keeps your definition.
-- Routes and web MCP servers are always registered, and answer 404 while their flag is off for the caller. The check runs after the package's own middleware, so a guest still gets a 401 from `auth:api`.
+- Routes and web MCP servers are always registered, and answer 404 while their flag is off for the caller. The check runs after the package's own middleware, so a guest still gets a 401 from `auth:api`. A feature declared with `everyone: true` is checked before it instead.
 - Run Pennant's migration before serving requests when its store is the database.
 
-For a route or anything else wired up once at boot, ask `Features::registers('showroom.transfers')` whether to register it and add `Features::middleware('showroom.transfers')` after the middleware that signs the user in. Without Pennant that is the config switch and no middleware.
+Put a package's routes behind one of its own features as well as `api` with `loadApiRoutesFrom($routes, feature: 'transfers')`. For a route outside that group, ask `Features::registers('showroom.transfers')` whether to register it and give it `Features::guard($middleware, ['showroom.transfers'])`. Without Pennant that is the config switch and the middleware unchanged.
+
+A feature that cannot differ per user, such as an API for guests, is declared with `everyone: true`:
+
+```php
+->feature('api', config: 'routes.enabled', default: true, everyone: true)
+```
+
+It always takes the value for everyone, a user's own value is ignored, and its routes check it before any other middleware. Use it whenever the package's middleware does work for a guest, so that a closed API does none.
 
 A feature says whether something exists; permissions still decide who may use it. Keep security and infrastructure settings (`authorization.enabled`, the local MCP server, caches, logging) plain config switches read with `Package::flag()`: a flag must not be able to turn a check off.
 
